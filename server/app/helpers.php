@@ -1,0 +1,227 @@
+<?php
+declare(strict_types=1);
+
+/** Gibt Text sicher in HTML aus. */
+function h(mixed $s): string
+{
+    return htmlspecialchars((string) $s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+function post(string $k): string
+{
+    $v = $_POST[$k] ?? '';
+    return is_string($v) && mb_check_encoding($v, 'UTF-8') ? trim(str_replace("\0", '', $v)) : '';
+}
+
+function get(string $k): string
+{
+    $v = $_GET[$k] ?? '';
+    return is_string($v) && mb_check_encoding($v, 'UTF-8') ? trim(str_replace("\0", '', $v)) : '';
+}
+
+function get_id(string $k = 'id'): int
+{
+    return ctype_digit(get($k)) ? (int) get($k) : 0;
+}
+
+/** Passwörter werden bewusst nicht getrimmt. */
+function post_raw(string $k): string
+{
+    $v = $_POST[$k] ?? '';
+    return is_string($v) ? $v : '';
+}
+
+function url(string $page, array $params = []): string
+{
+    return '?' . http_build_query(['p' => $page] + $params);
+}
+
+function redirect(string $url): never
+{
+    header('Location: ' . strtok($_SERVER['SCRIPT_NAME'], '?') . $url, true, 303);
+    exit;
+}
+
+function flash(string $msg, string $type = 'ok'): void
+{
+    $_SESSION['flash'][] = [$type, $msg];
+}
+
+function csrf_field(): string
+{
+    return '<input type="hidden" name="csrf" value="' . h($_SESSION['csrf']) . '">';
+}
+
+function fail(int $code, string $msg): never
+{
+    http_response_code($code);
+    render('Hinweis', function () use ($msg) { ?>
+        <div class="card narrow"><h1>Das hat nicht geklappt</h1><p><?= h($msg) ?></p>
+        <p><a class="btn" href="<?= h(url('start')) ?>">Zur Startseite</a></p></div>
+    <?php });
+    exit;
+}
+
+function customer_name(array $c): string
+{
+    $person = trim($c['first_name'] . ' ' . $c['last_name']);
+    if ($c['company'] === '') {
+        return $person;
+    }
+    return $person === '' ? $c['company'] : "{$c['company']} ($person)";
+}
+
+function de_date(?string $d): string
+{
+    if (!$d) {
+        return '';
+    }
+    $t = strtotime(strlen($d) === 7 ? "$d-01" : $d);
+    return date(match (strlen($d)) { 7 => 'm/Y', 10 => 'd.m.Y', default => 'd.m.Y H:i' }, $t);
+}
+
+function de_km(mixed $km): string
+{
+    return $km === null || $km === '' ? '' : number_format((int) $km, 0, ',', '.') . ' km';
+}
+
+function plate(string $p): string
+{
+    return $p === '' ? '' : '<span class="plate">' . h($p) . '</span>';
+}
+
+/** Zeigt Text mit Zeilenumbrüchen. */
+function text(string $s): string
+{
+    return nl2br(h($s), false);
+}
+
+/** LIKE-Muster, in dem % und _ aus der Eingabe keine Sonderbedeutung haben. */
+function like(string $s): string
+{
+    return '%' . addcslashes($s, '%_\\') . '%';
+}
+
+/** Jedes Suchwort muss in einem der Felder vorkommen. Gibt [SQL, Parameter] zurück. */
+function search_where(string $expr, string $query): array
+{
+    $sql = [];
+    $par = [];
+    foreach (array_slice(preg_split('/\s+/u', $query, -1, PREG_SPLIT_NO_EMPTY), 0, 8) as $word) {
+        $sql[] = "fold($expr) LIKE ? ESCAPE '\\'";
+        $par[] = like(fold($word));
+    }
+    return [$sql ? implode(' AND ', $sql) : '1', $par];
+}
+
+const PER_PAGE = 40;
+
+function page_nr(): int
+{
+    return min(100000, max(1, get_id('seite')));
+}
+
+function pager(string $page, array $params, int $total): void
+{
+    $pages = (int) ceil($total / PER_PAGE);
+    if ($pages < 2) {
+        return;
+    }
+    $nr = page_nr();
+    echo '<nav class="pager" aria-label="Seiten">';
+    echo $nr > 1 ? '<a class="btn" href="' . h(url($page, $params + ['seite' => $nr - 1])) . '">Zurück</a>' : '<span></span>';
+    echo "<span>Seite $nr von $pages</span>";
+    echo $nr < $pages ? '<a class="btn" href="' . h(url($page, $params + ['seite' => $nr + 1])) . '">Weiter</a>' : '<span></span>';
+    echo '</nav>';
+}
+
+/** Suchfeld mit Live-Suche. Funktioniert auch ohne JavaScript mit der Eingabetaste. */
+function search_box(string $page, string $q, string $placeholder): void
+{ ?>
+    <form class="search" method="get" action="" role="search" data-live="#treffer">
+        <input type="hidden" name="p" value="<?= h($page) ?>">
+        <input type="search" name="q" value="<?= h($q) ?>" placeholder="<?= h($placeholder) ?>" aria-label="Suche" autocomplete="off" maxlength="200">
+        <button class="btn">Suchen</button>
+    </form>
+<?php }
+
+function meta_line(array $r): string
+{
+    $by = $r['updated_by'] ? val('SELECT name FROM users WHERE id = ?', [$r['updated_by']]) : '';
+    return '<p class="meta">Zuletzt geändert am ' . h(de_date($r['updated_at'])) . ($by ? ' von ' . h($by) : '') . '</p>';
+}
+
+/** Gibt die Zeilen einer Detailtabelle aus und lässt leere Werte weg. */
+function details(array $pairs): void
+{
+    echo '<dl class="details">';
+    foreach ($pairs as $label => $html) {
+        if ($html !== '' && $html !== null) {
+            echo '<div><dt>' . h($label) . '</dt><dd>' . $html . '</dd></div>';
+        }
+    }
+    echo '</dl>';
+}
+
+function crumbs(array $items): void
+{
+    echo '<nav class="crumbs" aria-label="Pfad">';
+    foreach ($items as $label => $url) {
+        echo $url ? '<a href="' . h($url) . '">' . h($label) . '</a><span aria-hidden="true">/</span>' : '<span>' . h($label) . '</span>';
+    }
+    echo '</nav>';
+}
+
+function asset(string $f): string
+{
+    return "assets/$f?v=" . filemtime(dirname(__DIR__) . "/public/assets/$f");
+}
+
+function render(string $title, callable $body, string $active = ''): void
+{
+    $u = current_user();
+    if ($u && $u['must_change']) {
+        $u = null; // Bis zum Passwortwechsel keine Navigation
+    }
+    $shop = setting('shop', 'Werkstatt');
+    $nav = ['start' => 'Start', 'kunden' => 'Kunden', 'resets' => 'Service-Reset', 'tipps' => 'Tipps & Tricks'];
+    if (is_admin()) {
+        $nav['verwaltung'] = 'Verwaltung';
+    }
+    ?><!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <title><?= h($title) ?> · <?= h($shop) ?></title>
+    <link rel="stylesheet" href="<?= h(asset('app.css')) ?>">
+    <link rel="icon" href="assets/icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <script src="<?= h(asset('app.js')) ?>" defer></script>
+</head>
+<body class="<?= $u ? 'app' : 'plain' ?>">
+<?php if ($u): ?>
+    <a class="skip" href="#inhalt">Zum Inhalt</a>
+    <header class="side">
+        <a class="brand" href="<?= h(url('start')) ?>"><img src="assets/icon.png" alt="" width="36" height="36"><span><?= h($shop) ?></span></a>
+        <nav aria-label="Hauptmenü">
+            <?php foreach ($nav as $p => $label): ?>
+                <a href="<?= h(url($p)) ?>"<?= $p === $active ? ' aria-current="page"' : '' ?>><?= h($label) ?></a>
+            <?php endforeach ?>
+        </nav>
+        <div class="user">
+            <strong><?= h($u['name']) ?></strong><a href="<?= h(url('passwort')) ?>"><u>Passwort ändern</u></a>
+            <form method="post" action="<?= h(url('abmelden')) ?>"><?= csrf_field() ?><button class="link">Abmelden</button></form>
+        </div>
+    </header>
+<?php endif ?>
+<main id="inhalt">
+    <?php foreach ($_SESSION['flash'] ?? [] as [$type, $msg]): ?>
+        <p class="flash <?= h($type) ?>" role="status"><?= h($msg) ?></p>
+    <?php endforeach; unset($_SESSION['flash']); ?>
+    <?php $body() ?>
+</main>
+</body>
+</html>
+<?php }

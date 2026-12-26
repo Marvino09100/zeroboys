@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'">
+  <title>Verbindung</title>
+  <link rel="stylesheet" href="setup.css">
+</head>
+<body>
+  <form id="form">
+    <img src="icon.png" alt="" width="56" height="56">
+    <h1>Mit der Werkstatt verbinden</h1>
+    <p id="message" role="alert" hidden></p>
+    <label for="url">Adresse des Servers</label>
+    <input id="url" required autofocus spellcheck="false" placeholder="https://werkstatt.ihre-domain.de">
+    <p class="hint">Die Adresse wird gespeichert. Ändern können Sie sie später im Menü „Datei“.</p>
+    <button id="go">Verbinden</button>
+  </form>
+  <script src="setup.js"></script>
+</body>
+</html>

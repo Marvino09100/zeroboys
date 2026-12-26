@@ -1,0 +1,10 @@
+{
+  "name": "Werkstatt-Infosystem",
+  "short_name": "Werkstatt",
+  "lang": "de",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f3f5f6",
+  "theme_color": "#17303b",
+  "icons": [{ "src": "assets/icon.png", "sizes": "512x512", "type": "image/png" }]
+}

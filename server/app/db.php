@@ -1,0 +1,211 @@
+<?php
+declare(strict_types=1);
+
+/** Verzeichnis mit Datenbank, Sitzungen und Backups. Liegt nie im Web-Verzeichnis. */
+function data_dir(): string
+{
+    static $dir = null;
+    if ($dir === null) {
+        $dir = getenv('WIS_DATA_DIR') ?: dirname(__DIR__) . '/data';
+        foreach (['', '/sessions', '/backups'] as $sub) {
+            if (!is_dir($dir . $sub) && !@mkdir($dir . $sub, 0700, true) && !is_dir($dir . $sub)) {
+                throw new RuntimeException("Datenverzeichnis kann nicht angelegt werden: $dir$sub");
+            }
+        }
+        $dir = realpath($dir);
+    }
+    return $dir;
+}
+
+/** Vereinheitlicht Text für die Suche: klein geschrieben, ü = ue, ß = ss. */
+function fold(?string $s): string
+{
+    return strtr(mb_strtolower((string) $s, 'UTF-8'), ['ä' => 'ae', 'ö' => 'oe', 'ü' => 'ue', 'ß' => 'ss']);
+}
+
+/** Nur Buchstaben und Ziffern: "B-AB 123" und "bab123" sind damit gleich. */
+function compact_text(?string $s): string
+{
+    return preg_replace('/[^a-z0-9]/', '', fold($s)) ?? '';
+}
+
+function db(): PDO
+{
+    static $pdo = null;
+    if ($pdo !== null) {
+        return $pdo;
+    }
+    $dsn = 'sqlite:' . data_dir() . '/werkstatt.sqlite';
+    $opt = [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        PDO::ATTR_TIMEOUT => 10,
+    ];
+    // Ab PHP 8.4 gibt es eine eigene SQLite-Klasse, die alte Methode ist ab 8.5 veraltet.
+    if (method_exists(PDO::class, 'connect')) {
+        $p = PDO::connect($dsn, null, null, $opt);
+        $p->createFunction('fold', 'fold', 1);
+        $p->createFunction('compact', 'compact_text', 1);
+    } else {
+        $p = new PDO($dsn, null, null, $opt);
+        $p->sqliteCreateFunction('fold', 'fold', 1);
+        $p->sqliteCreateFunction('compact', 'compact_text', 1);
+    }
+    $p->exec('PRAGMA journal_mode = WAL');
+    $p->exec('PRAGMA foreign_keys = ON');
+    $p->exec('PRAGMA secure_delete = ON'); // Gelöschte Kundendaten werden überschrieben
+    migrate($p);
+    return $pdo = $p;
+}
+
+/** Bringt die Datenbank auf den aktuellen Stand. Neue Schritte nur hinten anfügen. */
+function migrate(PDO $p): void
+{
+    $meta = "version INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL, created_by INTEGER REFERENCES users(id),
+        updated_at TEXT NOT NULL, updated_by INTEGER REFERENCES users(id)";
+    $steps = [
+        1 => "
+        CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+        CREATE TABLE users (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+            name TEXT NOT NULL, password_hash TEXT NOT NULL, role TEXT NOT NULL CHECK (role IN ('admin','mitarbeiter')),
+            active INTEGER NOT NULL DEFAULT 1, must_change INTEGER NOT NULL DEFAULT 0,
+            epoch INTEGER NOT NULL DEFAULT 1, last_login TEXT, created_at TEXT NOT NULL);
+        CREATE TABLE login_attempts (id INTEGER PRIMARY KEY, username TEXT NOT NULL, ip TEXT NOT NULL, at INTEGER NOT NULL);
+        CREATE INDEX login_attempts_at ON login_attempts(at);
+        CREATE TABLE audit (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, user_id INTEGER REFERENCES users(id),
+            action TEXT NOT NULL, entity TEXT NOT NULL DEFAULT '', entity_id INTEGER);
+        CREATE TABLE customers (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, salutation TEXT NOT NULL DEFAULT '',
+            first_name TEXT NOT NULL DEFAULT '', last_name TEXT NOT NULL DEFAULT '', company TEXT NOT NULL DEFAULT '',
+            street TEXT NOT NULL DEFAULT '', zip TEXT NOT NULL DEFAULT '', city TEXT NOT NULL DEFAULT '',
+            phone TEXT NOT NULL DEFAULT '', mobile TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '', $meta);
+        CREATE TABLE vehicles (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+            make TEXT NOT NULL, model TEXT NOT NULL DEFAULT '', plate TEXT NOT NULL DEFAULT '', vin TEXT NOT NULL DEFAULT '',
+            hsn TEXT NOT NULL DEFAULT '', tsn TEXT NOT NULL DEFAULT '', first_reg TEXT NOT NULL DEFAULT '',
+            engine TEXT NOT NULL DEFAULT '', fuel TEXT NOT NULL DEFAULT '', km INTEGER, hu TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '', $meta);
+        CREATE INDEX vehicles_customer ON vehicles(customer_id);
+        CREATE TABLE history (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, vehicle_id INTEGER NOT NULL REFERENCES vehicles(id) ON DELETE CASCADE,
+            date TEXT NOT NULL, kind TEXT NOT NULL, km INTEGER, title TEXT NOT NULL,
+            description TEXT NOT NULL DEFAULT '', parts TEXT NOT NULL DEFAULT '',
+            next_date TEXT NOT NULL DEFAULT '', next_km INTEGER, $meta);
+        CREATE INDEX history_vehicle ON history(vehicle_id, date);
+        CREATE TABLE tips (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, category TEXT NOT NULL,
+            make TEXT NOT NULL DEFAULT '', model TEXT NOT NULL DEFAULT '', body TEXT NOT NULL, $meta);
+        CREATE TABLE resets (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, make TEXT NOT NULL, model TEXT NOT NULL,
+            year_from INTEGER, year_to INTEGER, kind TEXT NOT NULL, tools TEXT NOT NULL DEFAULT '',
+            steps TEXT NOT NULL, notes TEXT NOT NULL DEFAULT '', $meta);
+        ",
+    ];
+    if ((int) $p->query('PRAGMA user_version')->fetchColumn() >= max(array_keys($steps))) {
+        return;
+    }
+    // Sperre holen und erneut prüfen, falls zwei Aufrufe gleichzeitig kommen.
+    $p->exec('BEGIN IMMEDIATE');
+    try {
+        $have = (int) $p->query('PRAGMA user_version')->fetchColumn();
+        foreach ($steps as $nr => $sql) {
+            if ($nr > $have) {
+                $p->exec($sql);
+                $p->exec("PRAGMA user_version = $nr");
+            }
+        }
+        $p->exec('COMMIT');
+    } catch (Throwable $e) {
+        $p->exec('ROLLBACK');
+        throw $e;
+    }
+}
+
+function q(string $sql, array $params = []): PDOStatement
+{
+    $st = db()->prepare($sql);
+    $st->execute($params);
+    return $st;
+}
+
+function row(string $sql, array $params = []): ?array
+{
+    return q($sql, $params)->fetch() ?: null;
+}
+
+function rows(string $sql, array $params = []): array
+{
+    return q($sql, $params)->fetchAll();
+}
+
+function val(string $sql, array $params = []): mixed
+{
+    return q($sql, $params)->fetchColumn();
+}
+
+/** Führt mehrere Änderungen ganz oder gar nicht aus. */
+function transaction(callable $fn): mixed
+{
+    db()->exec('BEGIN IMMEDIATE');
+    try {
+        $r = $fn();
+        db()->exec('COMMIT');
+        return $r;
+    } catch (Throwable $e) {
+        db()->exec('ROLLBACK');
+        throw $e;
+    }
+}
+
+function setting(string $key, string $default = ''): string
+{
+    $v = val('SELECT value FROM settings WHERE key = ?', [$key]);
+    return $v === false ? $default : (string) $v;
+}
+
+function set_setting(string $key, string $value): void
+{
+    q('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', [$key, $value]);
+}
+
+function now(): string
+{
+    return date('Y-m-d H:i:s');
+}
+
+function audit(string $action, string $entity = '', ?int $id = null, ?int $user = null): void
+{
+    q('INSERT INTO audit (at, user_id, action, entity, entity_id) VALUES (?, ?, ?, ?, ?)',
+        [now(), $user ?? (current_user()['id'] ?? null), $action, $entity, $id]);
+}
+
+/** Schreibt eine konsistente Kopie der Datenbank, auch im laufenden Betrieb. */
+function backup_to(string $file): void
+{
+    $tmp = $file . '.' . bin2hex(random_bytes(4)) . '.tmp';
+    try {
+        q('VACUUM INTO ?', [$tmp]);
+        chmod($tmp, 0600);
+        rename($tmp, $file);
+    } finally {
+        @unlink($tmp);
+    }
+}
+
+/** Ein Backup pro Tag, ältere als 30 Tage werden entfernt. Gibt den Dateinamen zurück. */
+function backup_daily(): string
+{
+    $file = data_dir() . '/backups/werkstatt-' . date('Y-m-d') . '.sqlite';
+    if (!is_file($file)) {
+        backup_to($file);
+    }
+    foreach (glob(data_dir() . '/backups/werkstatt-*.sqlite') ?: [] as $old) {
+        if (preg_match('/(\d{4}-\d\d-\d\d)\.sqlite$/', $old, $m) && $m[1] < date('Y-m-d', strtotime('-30 days'))) {
+            unlink($old);
+        }
+    }
+    return $file;
+}

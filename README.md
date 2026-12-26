@@ -1,1 +1,28 @@
-# zeroboys
+# Werkstatt-Infosystem
+
+Webanwendung für Kfz-Werkstätten mit Windows-Desktopanwendung. Beide arbeiten mit denselben Daten auf Ihrem Server.
+
+| Bereich | Inhalt |
+| --- | --- |
+| Kunden | Kundenerfassung, Fahrzeuge („Neues Auto“), Service- und Reparaturhistorie. Suche nach Name, Hersteller, Kennzeichen, FIN, Telefon |
+| Service-Reset | Schritt-für-Schritt-Anleitungen je Hersteller und Modell |
+| Tipps & Tricks | Werkstattwissen nach Bereich und Hersteller |
+| Start | Schnellsuche und fällige HU- und Servicetermine |
+| Verwaltung | Mitarbeiterkonten, Backup, Protokoll (nur Administratoren) |
+
+## Aufbau
+
+- `server/`: Webanwendung in PHP ab 8.1 mit SQLite, ohne weitere Pakete
+- `desktop/`: Windows-Anwendung (Electron)
+- `tests/e2e.js`: automatischer Test aller Abläufe
+
+Installation: **[docs/INSTALLATION.md](docs/INSTALLATION.md)**
+
+## Entwicklung
+
+```sh
+php -S localhost:8000 -t server/public   # Server lokal starten
+node tests/e2e.js                        # Test (braucht Playwright)
+cd desktop && npm ci && npm start        # Desktopanwendung starten
+cd desktop && npm run dist               # Installer bauen (Windows, oder Linux mit Wine)
+```

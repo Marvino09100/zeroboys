@@ -1,0 +1,209 @@
+<?php
+declare(strict_types=1);
+
+const MAKES = ['Alfa Romeo', 'Audi', 'BMW', 'BYD', 'Chevrolet', 'Citroën', 'Cupra', 'Dacia', 'DS', 'Fiat', 'Ford', 'Honda',
+    'Hyundai', 'Iveco', 'Jaguar', 'Jeep', 'Kia', 'Land Rover', 'Lexus', 'MAN', 'Mazda', 'Mercedes-Benz', 'MG', 'Mini',
+    'Mitsubishi', 'Nissan', 'Opel', 'Peugeot', 'Polestar', 'Porsche', 'Renault', 'Saab', 'Seat', 'Skoda', 'Smart',
+    'Subaru', 'Suzuki', 'Tesla', 'Toyota', 'Volkswagen', 'Volvo'];
+
+/**
+ * Alle Formulare an einer Stelle.
+ * Feld: [Beschriftung, Typ, Höchstlänge, Zusatzangaben]
+ */
+function entity(string $typ): array
+{
+    $all = [
+        'kunde' => [
+            'table' => 'customers', 'new' => 'Neuer Kunde', 'edit' => 'Kunde bearbeiten', 'parent' => null, 'page' => 'kunde',
+            'fields' => [
+                'salutation' => ['Anrede', 'select', 20, ['options' => ['', 'Frau', 'Herr', 'Divers', 'Firma'], 'free' => true]],
+                'company' => ['Firma', 'text', 120],
+                'first_name' => ['Vorname', 'text', 80],
+                'last_name' => ['Nachname', 'text', 80, ['hint' => 'Nachname oder Firma ist erforderlich']],
+                'street' => ['Straße und Hausnummer', 'text', 120, ['wide' => true]],
+                'zip' => ['PLZ', 'text', 10],
+                'city' => ['Ort', 'text', 80],
+                'phone' => ['Telefon', 'tel', 40],
+                'mobile' => ['Mobil', 'tel', 40],
+                'email' => ['E-Mail', 'email', 160, ['wide' => true]],
+                'notes' => ['Notizen', 'textarea', 5000],
+            ],
+        ],
+        'fahrzeug' => [
+            'table' => 'vehicles', 'new' => 'Neues Auto', 'edit' => 'Fahrzeug bearbeiten', 'parent' => ['customer_id', 'kunde'], 'page' => 'fahrzeug',
+            'fields' => [
+                'make' => ['Hersteller', 'make', 60, ['required' => true]],
+                'model' => ['Modell', 'text', 80, ['required' => true]],
+                'plate' => ['Kennzeichen', 'text', 15, ['upper' => true, 'ph' => 'B-AB 1234']],
+                'vin' => ['Fahrgestellnummer (FIN)', 'vin', 17, ['upper' => true]],
+                'hsn' => ['HSN (Schlüssel 2.1)', 'text', 4, ['upper' => true]],
+                'tsn' => ['TSN (Schlüssel 2.2)', 'text', 10, ['upper' => true]],
+                'first_reg' => ['Erstzulassung', 'date', 10],
+                'engine' => ['Motor / Leistung', 'text', 80, ['ph' => '2.0 TDI, 110 kW']],
+                'fuel' => ['Kraftstoff', 'select', 20, ['options' => ['', 'Benzin', 'Diesel', 'Hybrid', 'Elektro', 'LPG', 'CNG', 'Sonstiges'], 'free' => true]],
+                'km' => ['Kilometerstand', 'number', 7],
+                'hu' => ['Nächste HU (TÜV)', 'month', 7],
+                'notes' => ['Notizen', 'textarea', 5000],
+            ],
+        ],
+        'eintrag' => [
+            'table' => 'history', 'new' => 'Neuer Service- / Reparatureintrag', 'edit' => 'Eintrag bearbeiten', 'parent' => ['vehicle_id', 'fahrzeug'], 'page' => null,
+            'fields' => [
+                'date' => ['Datum', 'date', 10, ['required' => true]],
+                'kind' => ['Art', 'select', 20, ['required' => true, 'options' => ['Service', 'Reparatur', 'HU/AU', 'Reifen', 'Diagnose', 'Sonstiges']]],
+                'title' => ['Kurzbeschreibung', 'text', 150, ['required' => true, 'ph' => 'z. B. Ölservice mit Filterwechsel']],
+                'km' => ['Kilometerstand', 'number', 7],
+                'description' => ['Durchgeführte Arbeiten', 'textarea', 10000],
+                'parts' => ['Verbaute Teile / Material', 'textarea', 5000],
+                'next_date' => ['Nächster Service am', 'date', 10],
+                'next_km' => ['Nächster Service bei km', 'number', 7],
+            ],
+        ],
+        'tipp' => [
+            'table' => 'tips', 'new' => 'Neuer Tipp', 'edit' => 'Tipp bearbeiten', 'parent' => null, 'page' => 'tipp',
+            'fields' => [
+                'title' => ['Titel', 'text', 150, ['required' => true, 'wide' => true]],
+                'category' => ['Bereich', 'select', 40, ['required' => true, 'options' => ['Allgemein', 'Motor', 'Getriebe', 'Bremsen', 'Fahrwerk', 'Elektrik', 'Klima', 'Karosserie', 'Diagnose', 'Werkzeug']]],
+                'make' => ['Hersteller', 'make', 60, ['hint' => 'Leer lassen, wenn der Tipp für alle gilt']],
+                'model' => ['Modell', 'text', 80],
+                'body' => ['Beschreibung', 'textarea', 20000, ['required' => true, 'rows' => 12]],
+            ],
+        ],
+        'reset' => [
+            'table' => 'resets', 'new' => 'Neuer Service-Reset', 'edit' => 'Service-Reset bearbeiten', 'parent' => null, 'page' => 'reset',
+            'fields' => [
+                'make' => ['Hersteller', 'make', 60, ['required' => true]],
+                'model' => ['Modell', 'text', 80, ['required' => true, 'ph' => 'z. B. Golf VII']],
+                'year_from' => ['Baujahr von', 'number', 4],
+                'year_to' => ['Baujahr bis', 'number', 4],
+                'kind' => ['Was wird zurückgesetzt?', 'select', 40, ['required' => true, 'options' => ['Ölservice', 'Inspektion', 'Öl + Inspektion', 'Bremsen', 'Reifendruck', 'Sonstiges']]],
+                'tools' => ['Benötigtes Werkzeug / Gerät', 'text', 150, ['ph' => 'z. B. ohne Gerät möglich']],
+                'steps' => ['Schritte', 'textarea', 20000, ['required' => true, 'rows' => 10, 'hint' => 'Ein Schritt pro Zeile. Die Nummerierung erfolgt automatisch.']],
+                'notes' => ['Hinweise', 'textarea', 5000],
+            ],
+        ],
+    ];
+    return $all[$typ] ?? fail(404, 'Diese Seite gibt es nicht.');
+}
+
+function valid_date(string $v): bool
+{
+    $d = DateTime::createFromFormat('!Y-m-d', $v);
+    return $d && $d->format('Y-m-d') === $v && $v >= '1900-01-01';
+}
+
+/** Liest und prüft die Formulareingaben. Gibt [Werte, Fehler je Feld] zurück. */
+function read_form(string $typ): array
+{
+    $data = $err = [];
+    foreach (entity($typ)['fields'] as $name => $f) {
+        [$label, $type, $max] = $f;
+        $o = $f[3] ?? [];
+        $v = str_replace("\r\n", "\n", post($name));
+        if ($type !== 'textarea') {
+            $v = preg_replace('/\s+/u', ' ', $v);
+        }
+        if (!empty($o['upper'])) {
+            $v = mb_strtoupper($v);
+        }
+        if ($type === 'number') {
+            $v = str_replace(['.', ' '], '', $v); // "120.000" ist im Deutschen 120000
+        }
+        if ($type === 'month' && preg_match('~^(\d{1,2})[./-](\d{4})$~', $v, $m)) {
+            $v = sprintf('%s-%02d', $m[2], $m[1]);
+        }
+        if ($type === 'date' && preg_match('~^(\d{1,2})\.(\d{1,2})\.(\d{4})$~', $v, $m)) {
+            $v = sprintf('%s-%02d-%02d', $m[3], $m[2], $m[1]);
+        }
+        if ($v === '') {
+            if (!empty($o['required'])) {
+                $err[$name] = "$label ist erforderlich.";
+            }
+        } elseif (mb_strlen($v) > $max) {
+            $err[$name] = "Höchstens $max Zeichen.";
+        } elseif ($type === 'email' && !filter_var($v, FILTER_VALIDATE_EMAIL, FILTER_FLAG_EMAIL_UNICODE)) {
+            $err[$name] = 'Bitte eine gültige E-Mail-Adresse eingeben.';
+        } elseif ($type === 'number' && !ctype_digit($v)) {
+            $err[$name] = 'Bitte eine ganze Zahl eingeben.';
+        } elseif ($type === 'date' && !valid_date($v)) {
+            $err[$name] = 'Bitte ein gültiges Datum eingeben.';
+        } elseif ($type === 'month' && !valid_date("$v-01")) {
+            $err[$name] = 'Bitte Monat und Jahr eingeben, z. B. 03/2027.';
+        } elseif ($type === 'vin' && !preg_match('/^[A-Z0-9]{5,17}$/', $v)) {
+            $err[$name] = 'Nur Buchstaben und Ziffern, höchstens 17 Zeichen.';
+        } elseif ($type === 'select' && !in_array($v, $o['options'], true)) {
+            $err[$name] = 'Bitte einen Wert aus der Liste wählen.';
+        }
+        $data[$name] = $v;
+    }
+    if ($typ === 'kunde' && $data['last_name'] === '' && $data['company'] === '') {
+        $err['last_name'] = 'Bitte Nachname oder Firma eingeben.';
+    }
+    if ($typ === 'reset') {
+        foreach (['year_from', 'year_to'] as $y) {
+            if ($data[$y] !== '' && !isset($err[$y]) && ($data[$y] < 1900 || $data[$y] > 2100)) {
+                $err[$y] = 'Bitte vierstelliges Jahr eingeben.';
+            }
+        }
+        if (!isset($err['year_from']) && !isset($err['year_to']) && $data['year_from'] !== '' && $data['year_to'] !== '' && (int) $data['year_from'] > (int) $data['year_to']) {
+            $err['year_to'] = 'Das Endjahr liegt vor dem Startjahr.';
+        }
+    }
+    if ($typ === 'eintrag' && !isset($err['date']) && !isset($err['next_date']) && $data['next_date'] !== '' && $data['next_date'] <= $data['date']) {
+        $err['next_date'] = 'Muss nach dem Datum des Eintrags liegen.';
+    }
+    return [$data, $err];
+}
+
+/** Sucht mögliche Dubletten beim Neuanlegen. */
+function find_duplicate(string $typ, array $d): ?array
+{
+    if ($typ === 'kunde') {
+        $r = $d['last_name'] !== ''
+            ? row('SELECT * FROM customers WHERE fold(last_name) = fold(?) AND fold(first_name) = fold(?) LIMIT 1', [$d['last_name'], $d['first_name']])
+            : row('SELECT * FROM customers WHERE fold(company) = fold(?) LIMIT 1', [$d['company']]);
+        return $r ? ['text' => 'Es gibt bereits einen Kunden „' . customer_name($r) . '“' . ($r['city'] !== '' ? " aus {$r['city']}" : '') . '.', 'url' => url('kunde', ['id' => $r['id']])] : null;
+    }
+    if ($typ === 'fahrzeug') {
+        $r = row("SELECT v.*, c.first_name, c.last_name, c.company FROM vehicles v JOIN customers c ON c.id = v.customer_id
+            WHERE (? <> '' AND compact(v.plate) = compact(?)) OR (? <> '' AND v.vin = ?) LIMIT 1", [$d['plate'], $d['plate'], $d['vin'], $d['vin']]);
+        return $r ? ['text' => "Kennzeichen oder FIN ist bereits erfasst: {$r['make']} {$r['model']} von " . customer_name($r) . '.', 'url' => url('fahrzeug', ['id' => $r['id']])] : null;
+    }
+    return null;
+}
+
+/** Speichert einen Datensatz. Gibt die ID zurück oder null, wenn jemand anders ihn inzwischen geändert hat. */
+function save_entity(string $typ, array $data, ?int $id, ?int $parentId, int $version): ?int
+{
+    $e = entity($typ);
+    foreach ($e['fields'] as $name => $f) {
+        if ($f[1] === 'number') {
+            $data[$name] = $data[$name] === '' ? null : (int) $data[$name];
+        }
+    }
+    $uid = current_user()['id'];
+    return transaction(function () use ($typ, $e, $data, $id, $parentId, $version, $uid) {
+        $cols = array_keys($data); // Spaltennamen stammen aus entity(), nie aus der Anfrage
+        if ($id !== null) {
+            $set = implode(', ', array_map(fn ($c) => "$c = ?", $cols));
+            $st = q("UPDATE {$e['table']} SET $set, version = version + 1, updated_at = ?, updated_by = ? WHERE id = ? AND version = ?",
+                [...array_values($data), now(), $uid, $id, $version]);
+            if ($st->rowCount() === 0) {
+                return null;
+            }
+        } else {
+            $row = $data + ['created_at' => now(), 'created_by' => $uid, 'updated_at' => now(), 'updated_by' => $uid];
+            if ($e['parent']) {
+                $row[$e['parent'][0]] = $parentId;
+            }
+            q("INSERT INTO {$e['table']} (" . implode(', ', array_keys($row)) . ') VALUES (' . implode(', ', array_fill(0, count($row), '?')) . ')', array_values($row));
+        }
+        $newId = $id ?? (int) db()->lastInsertId();
+        if ($typ === 'eintrag' && $data['km'] !== null) {
+            // Kilometerstand am Fahrzeug mitführen, aber nie zurückdrehen. Ein offenes Formular bemerkt das über version.
+            q('UPDATE vehicles SET km = ?, version = version + 1 WHERE id = (SELECT vehicle_id FROM history WHERE id = ?) AND COALESCE(km, 0) < ?', [$data['km'], $newId, $data['km']]);
+        }
+        audit($id === null ? 'Angelegt' : 'Geändert', $typ, $newId);
+        return $newId;
+    });
+}

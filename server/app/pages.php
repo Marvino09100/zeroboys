@@ -1,0 +1,724 @@
+<?php
+declare(strict_types=1);
+
+function actions(string $typ, array $r): void
+{ ?>
+    <a class="btn" href="<?= h(url('formular', ['typ' => $typ, 'id' => $r['id']])) ?>">Bearbeiten</a>
+    <?php if (is_admin()): ?><a class="btn danger" href="<?= h(url('loeschen', ['typ' => $typ, 'id' => $r['id']])) ?>">Löschen</a><?php endif;
+}
+
+/* ---------- Start ---------- */
+
+function page_start(): void
+{
+    $limit = date('Y-m', strtotime('first day of next month'));
+    $soon = date('Y-m-d', strtotime('+30 days'));
+    // Je Fahrzeug zählt nur der neueste Eintrag mit Service-Angabe.
+    $due = rows("SELECT v.*, c.first_name, c.last_name, c.company, n.next_date, n.next_km
+        FROM vehicles v JOIN customers c ON c.id = v.customer_id
+        LEFT JOIN history n ON n.id = (SELECT id FROM history WHERE vehicle_id = v.id AND (next_date <> '' OR next_km IS NOT NULL) ORDER BY date DESC, id DESC LIMIT 1)
+        WHERE (v.hu <> '' AND v.hu <= ?) OR (n.next_date <> '' AND n.next_date <= ?) OR (n.next_km IS NOT NULL AND v.km >= n.next_km)
+        ORDER BY MIN(CASE WHEN v.hu <> '' THEN v.hu ELSE '9999' END, CASE WHEN n.next_date <> '' THEN n.next_date ELSE '9999' END) LIMIT 50", [$limit, $soon]);
+    render('Start', function () use ($due, $limit, $soon) { ?>
+        <h1>Guten Tag, <?= h(current_user()['name']) ?></h1>
+        <form class="search big" method="get" action="" role="search">
+            <input type="hidden" name="p" value="kunden">
+            <input type="search" name="q" placeholder="Kunde suchen: Name, Kennzeichen, Hersteller …" aria-label="Kunde suchen" autofocus autocomplete="off" maxlength="200">
+            <button class="btn primary">Suchen</button>
+        </form>
+        <div class="tiles">
+            <?php foreach ([
+                ['kunden', 'Kunden', 'Fahrzeuge und Reparaturhistorie', 'kunde', 'Neuer Kunde', 'customers'],
+                ['resets', 'Service-Reset', 'Anleitungen zum Zurücksetzen', 'reset', 'Neuer Eintrag', 'resets'],
+                ['tipps', 'Tipps & Tricks', 'Wissen aus der Werkstatt', 'tipp', 'Neuer Eintrag', 'tips'],
+            ] as [$p, $title, $sub, $typ, $new, $table]): ?>
+                <section class="card tile">
+                    <h2><a href="<?= h(url($p)) ?>"><?= h($title) ?></a></h2>
+                    <p><?= h($sub) ?></p>
+                    <p class="count"><?= (int) val("SELECT COUNT(*) FROM $table") ?> <small>Einträge</small></p>
+                    <a class="btn" href="<?= h(url('formular', ['typ' => $typ])) ?>">+ <?= h($new) ?></a>
+                </section>
+            <?php endforeach ?>
+        </div>
+        <h2>Demnächst fällig</h2>
+        <?php if (!$due): ?>
+            <p class="empty">Keine HU und kein Service in den nächsten Wochen fällig.</p>
+        <?php else: ?>
+            <div class="card list">
+                <?php foreach ($due as $v): ?>
+                    <a class="row" href="<?= h(url('fahrzeug', ['id' => $v['id']])) ?>">
+                        <span class="grow"><strong><?= h("{$v['make']} {$v['model']}") ?></strong><br><small><?= h(customer_name($v)) ?></small></span>
+                        <?= plate($v['plate']) ?>
+                        <span class="tags">
+                            <?php if ($v['hu'] !== '' && $v['hu'] <= $limit): ?><span class="tag <?= $v['hu'] < date('Y-m') ? 'late' : 'soon' ?>">HU <?= h(de_date($v['hu'])) ?></span><?php endif ?>
+                            <?php if ($v['next_date'] && $v['next_date'] <= $soon): ?><span class="tag <?= $v['next_date'] < date('Y-m-d') ? 'late' : 'soon' ?>">Service <?= h(de_date($v['next_date'])) ?></span><?php endif ?>
+                            <?php if ($v['next_km'] !== null && $v['km'] !== null && $v['km'] >= $v['next_km']): ?><span class="tag late">Service bei <?= h(de_km($v['next_km'])) ?></span><?php endif ?>
+                        </span>
+                    </a>
+                <?php endforeach ?>
+            </div>
+        <?php endif;
+    }, 'start');
+}
+
+/* ---------- Kunden ---------- */
+
+function page_kunden(): void
+{
+    $q = mb_substr(get('q'), 0, 200);
+    $cust = "c.first_name || ' ' || c.last_name || ' ' || c.company || ' ' || c.street || ' ' || c.zip || ' ' || c.city || ' ' || c.email || ' ' || c.phone || ' ' || c.mobile || ' K' || c.id";
+    $veh = "v.make || ' ' || v.model || ' ' || v.plate || ' ' || v.vin";
+    [$where, $par] = search_where("$cust || ' ' || COALESCE((SELECT group_concat($veh, ' ') FROM vehicles v WHERE v.customer_id = c.id), '')", $q);
+    // Kennzeichen, FIN und Telefonnummern unabhängig von Leerzeichen und Strichen finden.
+    $c = compact_text($q);
+    if (strlen($c) >= 3) {
+        $where = "($where) OR EXISTS (SELECT 1 FROM vehicles v WHERE v.customer_id = c.id AND (compact(v.plate) LIKE ? OR compact(v.vin) LIKE ?))
+            OR compact(c.phone) LIKE ? OR compact(c.mobile) LIKE ?";
+        array_push($par, "%$c%", "%$c%", "%$c%", "%$c%");
+    }
+    $total = (int) val("SELECT COUNT(*) FROM customers c WHERE $where", $par);
+    $list = rows("SELECT c.* FROM customers c WHERE $where
+        ORDER BY fold(CASE WHEN c.last_name <> '' THEN c.last_name ELSE c.company END), fold(c.first_name), c.id
+        LIMIT " . PER_PAGE . ' OFFSET ' . (page_nr() - 1) * PER_PAGE, $par);
+    $cars = [];
+    if ($list) {
+        $ids = array_column($list, 'id');
+        foreach (rows('SELECT * FROM vehicles WHERE customer_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ') ORDER BY id', $ids) as $v) {
+            $cars[$v['customer_id']][] = $v;
+        }
+    }
+    render('Kunden', function () use ($q, $list, $cars, $total) { ?>
+        <div class="head"><h1>Kunden</h1><a class="btn primary" href="<?= h(url('formular', ['typ' => 'kunde'])) ?>">+ Neuer Kunde</a></div>
+        <?php search_box('kunden', $q, 'Name, Kennzeichen, Hersteller, FIN, Telefon …') ?>
+        <div id="treffer">
+            <?php if (!$list): ?>
+                <p class="empty"><?= $q === '' ? 'Noch keine Kunden erfasst. Legen Sie mit „Neuer Kunde“ den ersten an.' : 'Kein Kunde gefunden. Versuchen Sie weniger oder andere Suchwörter.' ?></p>
+            <?php else: ?>
+                <p class="meta"><?= $total === 1 ? '1 Kunde' : "$total Kunden" ?></p>
+                <div class="card list">
+                    <?php foreach ($list as $c): ?>
+                        <a class="row" href="<?= h(url('kunde', ['id' => $c['id']])) ?>">
+                            <span class="grow"><strong><?= h(customer_name($c)) ?></strong><br><small><?= h(implode(' · ', array_filter([trim("{$c['zip']} {$c['city']}"), $c['mobile'] ?: $c['phone']]))) ?></small></span>
+                            <span class="cars">
+                                <?php foreach (array_slice($cars[$c['id']] ?? [], 0, 3) as $v): ?>
+                                    <span class="car"><?= h("{$v['make']} {$v['model']}") ?> <?= plate($v['plate']) ?></span>
+                                <?php endforeach ?>
+                                <?php if (count($cars[$c['id']] ?? []) > 3): ?><small>+ <?= count($cars[$c['id']]) - 3 ?> weitere</small><?php endif ?>
+                            </span>
+                        </a>
+                    <?php endforeach ?>
+                </div>
+                <?php pager('kunden', ['q' => $q], $total) ?>
+            <?php endif ?>
+        </div>
+    <?php }, 'kunden');
+}
+
+function find_or_404(string $typ, int $id): array
+{
+    return row('SELECT * FROM ' . entity($typ)['table'] . ' WHERE id = ?', [$id]) ?? fail(404, 'Dieser Eintrag existiert nicht oder wurde gelöscht.');
+}
+
+function history_list(array $entries, bool $withCar): void
+{
+    foreach ($entries as $e): ?>
+        <article class="card entry">
+            <header>
+                <span class="tag"><?= h($e['kind']) ?></span>
+                <strong class="grow"><?= h($e['title']) ?></strong>
+                <span><?= h(de_date($e['date'])) ?><?= $e['km'] !== null ? ' · ' . h(de_km($e['km'])) : '' ?></span>
+            </header>
+            <?php if ($withCar): ?><p class="meta"><a href="<?= h(url('fahrzeug', ['id' => $e['vehicle_id']])) ?>"><?= h("{$e['make']} {$e['model']}") ?></a> <?= plate($e['plate']) ?></p><?php endif ?>
+            <?php if ($e['description'] !== ''): ?><p><?= text($e['description']) ?></p><?php endif ?>
+            <?php if ($e['parts'] !== ''): ?><p><b>Teile:</b><br><?= text($e['parts']) ?></p><?php endif ?>
+            <?php $next = implode(' oder ', array_filter([de_date($e['next_date']), $e['next_km'] !== null ? 'bei ' . de_km($e['next_km']) : ''])) ?>
+            <?php if ($next): ?><p><b>Nächster Service:</b> <?= h($next) ?></p><?php endif ?>
+            <footer><span class="meta grow">Erfasst von <?= h($e['author'] ?? '–') ?></span><?php actions('eintrag', $e) ?></footer>
+        </article>
+    <?php endforeach;
+}
+
+const HISTORY_SQL = 'SELECT h.*, v.make, v.model, v.plate, u.name AS author FROM history h
+    JOIN vehicles v ON v.id = h.vehicle_id LEFT JOIN users u ON u.id = h.created_by';
+
+function page_kunde(): void
+{
+    $c = find_or_404('kunde', get_id());
+    $cars = rows('SELECT v.*, (SELECT MAX(date) FROM history WHERE vehicle_id = v.id) AS last FROM vehicles v WHERE customer_id = ? ORDER BY id DESC', [$c['id']]);
+    $hist = rows(HISTORY_SQL . ' WHERE v.customer_id = ? ORDER BY h.date DESC, h.id DESC', [$c['id']]);
+    render(customer_name($c), function () use ($c, $cars, $hist) {
+        crumbs(['Kunden' => url('kunden'), customer_name($c) => null]); ?>
+        <div class="head"><h1><?= h(customer_name($c)) ?></h1>
+            <button class="btn" type="button" data-print>Drucken</button>
+            <?php if (is_admin()): ?><a class="btn" href="<?= h(url('datenauskunft', ['id' => $c['id']])) ?>">Datenauskunft</a><?php endif ?>
+            <?php actions('kunde', $c) ?>
+        </div>
+        <section class="card">
+            <?php details([
+                'Kundennummer' => 'K' . $c['id'],
+                'Anrede' => h($c['salutation']),
+                'Adresse' => text(trim("{$c['street']}\n" . trim("{$c['zip']} {$c['city']}"))),
+                'Telefon' => $c['phone'] !== '' ? '<a href="tel:' . h(preg_replace('/[^0-9+]/', '', $c['phone'])) . '">' . h($c['phone']) . '</a>' : '',
+                'Mobil' => $c['mobile'] !== '' ? '<a href="tel:' . h(preg_replace('/[^0-9+]/', '', $c['mobile'])) . '">' . h($c['mobile']) . '</a>' : '',
+                'E-Mail' => $c['email'] !== '' ? '<a href="mailto:' . h($c['email']) . '">' . h($c['email']) . '</a>' : '',
+                'Notizen' => text($c['notes']),
+            ]); ?>
+        </section>
+        <div class="head"><h2>Fahrzeuge</h2><a class="btn primary" href="<?= h(url('formular', ['typ' => 'fahrzeug', 'zu' => $c['id']])) ?>">+ Neues Auto</a></div>
+        <?php if (!$cars): ?><p class="empty">Noch kein Fahrzeug erfasst. Legen Sie mit „Neues Auto“ das erste an.</p>
+        <?php else: ?><div class="card list">
+            <?php foreach ($cars as $v): ?>
+                <a class="row" href="<?= h(url('fahrzeug', ['id' => $v['id']])) ?>">
+                    <span class="grow"><strong><?= h("{$v['make']} {$v['model']}") ?></strong><br><small><?= h(implode(' · ', array_filter([$v['engine'], de_km($v['km']), $v['last'] ? 'zuletzt hier am ' . de_date($v['last']) : '']))) ?></small></span>
+                    <?= plate($v['plate']) ?>
+                </a>
+            <?php endforeach ?></div>
+        <?php endif ?>
+        <h2>Service- und Reparaturhistorie</h2>
+        <?php if (!$hist): ?><p class="empty">Noch keine Einträge. Öffnen Sie ein Fahrzeug, um Service oder Reparatur einzutragen.</p><?php endif;
+        history_list($hist, true);
+        echo meta_line($c);
+    }, 'kunden');
+}
+
+function page_fahrzeug(): void
+{
+    $v = find_or_404('fahrzeug', get_id());
+    $c = find_or_404('kunde', (int) $v['customer_id']);
+    $hist = rows(HISTORY_SQL . ' WHERE h.vehicle_id = ? ORDER BY h.date DESC, h.id DESC', [$v['id']]);
+    $nr = (int) val('SELECT COUNT(*) FROM resets WHERE fold(make) = fold(?)', [$v['make']]);
+    $nt = (int) val('SELECT COUNT(*) FROM tips WHERE fold(make) = fold(?)', [$v['make']]);
+    render("{$v['make']} {$v['model']}", function () use ($v, $c, $hist, $nr, $nt) {
+        crumbs(['Kunden' => url('kunden'), customer_name($c) => url('kunde', ['id' => $c['id']]), "{$v['make']} {$v['model']}" => null]); ?>
+        <div class="head"><h1><?= h("{$v['make']} {$v['model']}") ?> <?= plate($v['plate']) ?></h1>
+            <button class="btn" type="button" data-print>Drucken</button>
+            <?php actions('fahrzeug', $v) ?>
+        </div>
+        <section class="card">
+            <?php details([
+                'Halter' => '<a href="' . h(url('kunde', ['id' => $c['id']])) . '">' . h(customer_name($c)) . '</a>',
+                'FIN' => $v['vin'] !== '' ? '<code>' . h($v['vin']) . '</code>' : '',
+                'HSN / TSN' => h(trim("{$v['hsn']} / {$v['tsn']}", ' /')),
+                'Erstzulassung' => h(de_date($v['first_reg'])),
+                'Motor' => h($v['engine']),
+                'Kraftstoff' => h($v['fuel']),
+                'Kilometerstand' => h(de_km($v['km'])),
+                'Nächste HU' => $v['hu'] !== '' ? h(de_date($v['hu'])) . ($v['hu'] < date('Y-m') ? ' <span class="tag late">überfällig</span>' : '') : '',
+                'Notizen' => text($v['notes']),
+            ]); ?>
+            <?php if ($nr || $nt): ?><p class="related">Wissen zu <?= h($v['make']) ?>:
+                <?php if ($nr): ?><a href="<?= h(url('resets', ['q' => $v['make']])) ?>">Service-Reset (<?= $nr ?>)</a><?php endif ?>
+                <?php if ($nt): ?><a href="<?= h(url('tipps', ['q' => $v['make']])) ?>">Tipps & Tricks (<?= $nt ?>)</a><?php endif ?></p><?php endif ?>
+        </section>
+        <div class="head"><h2>Service- und Reparaturhistorie</h2><a class="btn primary" href="<?= h(url('formular', ['typ' => 'eintrag', 'zu' => $v['id']])) ?>">+ Service / Reparatur eintragen</a></div>
+        <?php if (!$hist): ?><p class="empty">Noch keine Einträge für dieses Fahrzeug.</p><?php endif;
+        history_list($hist, false);
+        echo meta_line($v);
+    }, 'kunden');
+}
+
+/* ---------- Tipps und Service-Reset ---------- */
+
+function knowledge_list(string $page, string $title, string $typ, string $expr, string $order, string $placeholder, callable $line): void
+{
+    $q = mb_substr(get('q'), 0, 200);
+    $table = entity($typ)['table'];
+    [$where, $par] = search_where($expr, $q);
+    $total = (int) val("SELECT COUNT(*) FROM $table WHERE $where", $par);
+    $list = rows("SELECT * FROM $table WHERE $where ORDER BY $order LIMIT " . PER_PAGE . ' OFFSET ' . (page_nr() - 1) * PER_PAGE, $par);
+    render($title, function () use ($page, $title, $typ, $q, $list, $total, $placeholder, $line) { ?>
+        <div class="head"><h1><?= h($title) ?></h1><a class="btn primary" href="<?= h(url('formular', ['typ' => $typ])) ?>">+ Neuer Eintrag</a></div>
+        <?php search_box($page, $q, $placeholder) ?>
+        <div id="treffer">
+            <?php if (!$list): ?><p class="empty"><?= $q === '' ? 'Noch keine Einträge. Legen Sie mit „Neuer Eintrag“ den ersten an.' : 'Nichts gefunden. Versuchen Sie weniger oder andere Suchwörter.' ?></p>
+            <?php else: ?><div class="card list">
+                <?php foreach ($list as $r): [$main, $sub, $tag] = $line($r); ?>
+                    <a class="row" href="<?= h(url($typ, ['id' => $r['id']])) ?>"><span class="grow"><strong><?= h($main) ?></strong><br><small><?= h($sub) ?></small></span><span class="tag"><?= h($tag) ?></span></a>
+                <?php endforeach ?></div>
+                <?php pager($page, ['q' => $q], $total);
+            endif ?>
+        </div>
+    <?php }, $page);
+}
+
+function page_tipps(): void
+{
+    knowledge_list('tipps', 'Tipps & Tricks', 'tipp', "title || ' ' || category || ' ' || make || ' ' || model || ' ' || body", 'updated_at DESC, id DESC',
+        'Stichwort, Hersteller, Modell …', fn ($r) => [$r['title'], trim("{$r['make']} {$r['model']}") ?: 'Alle Hersteller', $r['category']]);
+}
+
+function years(array $r): string
+{
+    return match (true) {
+        $r['year_from'] !== null && $r['year_to'] !== null => "{$r['year_from']}–{$r['year_to']}",
+        $r['year_from'] !== null => "ab {$r['year_from']}",
+        $r['year_to'] !== null => "bis {$r['year_to']}",
+        default => '',
+    };
+}
+
+function page_resets(): void
+{
+    knowledge_list('resets', 'Service-Reset', 'reset', "make || ' ' || model || ' ' || kind || ' ' || tools || ' ' || notes", 'fold(make), fold(model), year_from, id',
+        'Hersteller, Modell, Art …', fn ($r) => ["{$r['make']} {$r['model']}", implode(' · ', array_filter([years($r), $r['tools']])), $r['kind']]);
+}
+
+function page_tipp(): void
+{
+    $t = find_or_404('tipp', get_id());
+    render($t['title'], function () use ($t) {
+        crumbs(['Tipps & Tricks' => url('tipps'), $t['title'] => null]); ?>
+        <div class="head"><h1><?= h($t['title']) ?></h1><button class="btn" type="button" data-print>Drucken</button><?php actions('tipp', $t) ?></div>
+        <article class="card">
+            <p><span class="tag"><?= h($t['category']) ?></span> <?= h(trim("{$t['make']} {$t['model']}") ?: 'Alle Hersteller') ?></p>
+            <p class="prose"><?= text($t['body']) ?></p>
+        </article>
+        <?= meta_line($t);
+    }, 'tipps');
+}
+
+function page_reset(): void
+{
+    $r = find_or_404('reset', get_id());
+    $title = "{$r['make']} {$r['model']}";
+    render("Service-Reset $title", function () use ($r, $title) {
+        crumbs(['Service-Reset' => url('resets'), $title => null]); ?>
+        <div class="head"><h1><?= h($title) ?></h1><button class="btn" type="button" data-print>Drucken</button><?php actions('reset', $r) ?></div>
+        <article class="card">
+            <?php details(['Reset' => h($r['kind']), 'Baujahr' => h(years($r)), 'Werkzeug / Gerät' => h($r['tools'])]) ?>
+            <ol class="steps">
+                <?php foreach (preg_split('/\n+/', $r['steps'], -1, PREG_SPLIT_NO_EMPTY) as $s): if (trim($s) === '') continue; ?>
+                    <li><?= h(preg_replace('/^\s*\d{1,2}[.)]\s+/', '', $s)) ?></li>
+                <?php endforeach ?>
+            </ol>
+            <?php if ($r['notes'] !== ''): ?><p class="note"><b>Hinweis:</b> <?= text($r['notes']) ?></p><?php endif ?>
+        </article>
+        <?= meta_line($r);
+    }, 'resets');
+}
+
+/* ---------- Formular für alle Arten ---------- */
+
+function field(string $name, array $f, string $value, ?string $error): void
+{
+    [$label, $type, $max] = $f;
+    $o = $f[3] ?? [];
+    $attr = 'id="f-' . $name . '" name="' . $name . '"' . (!empty($o['required']) ? ' required' : '')
+        . ($error ? ' aria-invalid="true" aria-describedby="e-' . $name . '"' : '')
+        . (isset($o['ph']) ? ' placeholder="' . h($o['ph']) . '"' : '');
+    echo '<div class="field' . ($type === 'textarea' || !empty($o['wide']) ? ' wide' : '') . '"><label for="f-' . $name . '">' . h($label) . (!empty($o['required']) ? ' <span class="req" aria-hidden="true">*</span>' : '') . '</label>';
+    if ($type === 'textarea') {
+        echo "<textarea $attr maxlength=\"$max\" rows=\"" . ($o['rows'] ?? 4) . '">' . "\n" . h($value) . '</textarea>';
+    } elseif ($type === 'select') {
+        echo "<select $attr>";
+        if (!in_array('', $o['options'], true)) {
+            echo '<option value="">Bitte wählen</option>';
+        }
+        foreach ($o['options'] as $opt) {
+            echo '<option value="' . h($opt) . '"' . ($opt === $value ? ' selected' : '') . '>' . h($opt === '' ? '–' : $opt) . '</option>';
+        }
+        echo '</select>';
+    } else {
+        $html = match ($type) {
+            'number' => 'type="text" inputmode="numeric"',
+            'make' => 'type="text" list="hersteller" autocomplete="off"',
+            'vin' => 'type="text" autocomplete="off" spellcheck="false"',
+            default => 'type="' . $type . '" autocomplete="off"',
+        };
+        echo "<input $attr $html" . (in_array($type, ['date', 'month'], true) ? '' : ' maxlength="' . ($type === 'number' ? $max + 2 : $max) . '"') . (!empty($o['upper']) ? ' class="upper"' : '') . ' value="' . h($value) . '">';
+    }
+    if ($error) {
+        echo '<p class="error" id="e-' . $name . '">' . h($error) . '</p>';
+    } elseif (isset($o['hint'])) {
+        echo '<p class="hint">' . h($o['hint']) . '</p>';
+    }
+    echo '</div>';
+}
+
+function page_formular(): void
+{
+    $typ = get('typ');
+    $e = entity($typ);
+    $id = get_id() ?: null;
+    $rec = $id ? find_or_404($typ, $id) : null;
+    $parent = null;
+    if ($e['parent']) {
+        $parent = find_or_404($e['parent'][1], $rec ? (int) $rec[$e['parent'][0]] : get_id('zu'));
+    }
+    $data = $err = [];
+    $dup = null;
+    $conflict = false;
+    $version = (int) ($rec['version'] ?? 0);
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        [$data, $err] = read_form($typ);
+        $version = (int) post('version');
+        if (!$err && !$id && post('trotzdem') !== '1') {
+            $dup = find_duplicate($typ, $data);
+        }
+        if (!$err && !$dup) {
+            $saved = save_entity($typ, $data, $id, $parent ? (int) $parent['id'] : null, $version);
+            if ($saved !== null) {
+                flash('Gespeichert.');
+                redirect($e['page'] ? url($e['page'], ['id' => $saved]) : url($e['parent'][1], ['id' => $parent['id']]));
+            }
+            $conflict = true;
+        }
+        http_response_code(422);
+    } else {
+        foreach ($e['fields'] as $name => $_) {
+            $data[$name] = (string) ($rec[$name] ?? '');
+        }
+        if (!$id && $typ === 'eintrag') {
+            $data['date'] = date('Y-m-d');
+        }
+    }
+    $title = $id ? $e['edit'] : $e['new'];
+    $back = match (true) {
+        $id && $e['page'] => url($e['page'], ['id' => $id]),
+        $parent !== null => url($e['parent'][1], ['id' => $parent['id']]),
+        default => url(['kunde' => 'kunden', 'tipp' => 'tipps', 'reset' => 'resets'][$typ]),
+    };
+    render($title, function () use ($typ, $e, $id, $parent, $data, $err, $dup, $conflict, $version, $title, $back) { ?>
+        <h1><?= h($title) ?></h1>
+        <?php if ($parent): ?><p class="context">für <strong><?= h($typ === 'fahrzeug' ? customer_name($parent) : "{$parent['make']} {$parent['model']}") ?></strong> <?= $typ === 'eintrag' ? plate($parent['plate']) : '' ?></p><?php endif ?>
+        <?php if ($err): ?><p class="flash bad" role="alert">Bitte prüfen Sie die markierten Felder.</p><?php endif ?>
+        <?php if ($conflict): ?><p class="flash bad" role="alert">Jemand hat diesen Eintrag inzwischen geändert. Ihre Eingaben wurden nicht gespeichert, damit nichts überschrieben wird.
+            <a href="<?= h(url('formular', ['typ' => $typ, 'id' => $id])) ?>" target="_blank" rel="noopener">Aktuellen Stand in neuem Fenster öffnen</a></p><?php endif ?>
+        <form class="card form" method="post" action="<?= h(url('formular', array_filter(['typ' => $typ, 'id' => $id, 'zu' => $parent && !$id ? $parent['id'] : null]))) ?>" data-guard novalidate<?= $err || $dup || $conflict ? ' data-dirty' : '' ?>>
+            <?= csrf_field() ?><input type="hidden" name="version" value="<?= $version ?>">
+            <?php if ($dup): ?>
+                <div class="flash warn wide" role="alert"><?= h($dup['text']) ?> <a href="<?= h($dup['url']) ?>" target="_blank" rel="noopener">Ansehen</a><br>
+                    <button class="btn" name="trotzdem" value="1">Trotzdem neu anlegen</button></div>
+            <?php endif ?>
+            <?php foreach ($e['fields'] as $name => $f) {
+                field($name, $f, $data[$name], $err[$name] ?? null);
+            } ?>
+            <datalist id="hersteller"><?php foreach (MAKES as $m): ?><option value="<?= h($m) ?>"></option><?php endforeach ?></datalist>
+            <div class="buttons wide"><button class="btn primary">Speichern</button><a class="btn" href="<?= h($back) ?>" data-discard>Abbrechen</a></div>
+        </form>
+    <?php }, ['tipp' => 'tipps', 'reset' => 'resets'][$typ] ?? 'kunden');
+}
+
+function page_loeschen(): void
+{
+    require_admin();
+    $typ = get('typ');
+    $e = entity($typ);
+    $r = find_or_404($typ, get_id());
+    $id = (int) $r['id'];
+    $name = match ($typ) {
+        'kunde' => customer_name($r),
+        'fahrzeug' => trim("{$r['make']} {$r['model']} {$r['plate']}"),
+        'reset' => "{$r['make']} {$r['model']}",
+        default => $r['title'],
+    };
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        transaction(function () use ($e, $typ, $id) {
+            q("DELETE FROM {$e['table']} WHERE id = ?", [$id]);
+            audit('Gelöscht', $typ, $id);
+        });
+        q('PRAGMA wal_checkpoint(TRUNCATE)')->fetchAll(); // Gelöschte Daten auch aus dem Schreibprotokoll entfernen
+        flash("„{$name}“ wurde gelöscht.");
+        redirect($e['parent'] ? url($e['parent'][1], ['id' => $r[$e['parent'][0]]]) : url(['kunde' => 'kunden', 'tipp' => 'tipps', 'reset' => 'resets'][$typ]));
+    }
+    $also = match ($typ) {
+        'kunde' => sprintf('Dabei werden auch %d Fahrzeug(e) und %d Historieneinträge gelöscht.', val('SELECT COUNT(*) FROM vehicles WHERE customer_id = ?', [$id]), val('SELECT COUNT(*) FROM history h JOIN vehicles v ON v.id = h.vehicle_id WHERE v.customer_id = ?', [$id])),
+        'fahrzeug' => sprintf('Dabei werden auch %d Historieneinträge gelöscht.', val('SELECT COUNT(*) FROM history WHERE vehicle_id = ?', [$id])),
+        default => '',
+    };
+    $back = url($e['page'] ?? 'fahrzeug', ['id' => $e['page'] ? $id : $r['vehicle_id']]);
+    render('Löschen', function () use ($name, $also, $typ, $id, $back) { ?>
+        <div class="card narrow"><h1>Wirklich löschen?</h1>
+            <p><strong><?= h($name) ?></strong> wird endgültig gelöscht. <?= h($also) ?></p>
+            <?php if ($typ === 'kunde'): ?>
+                <p>Prüfen Sie vorher, ob Aufbewahrungsfristen gelten (z. B. für Rechnungen). In den automatischen Backups sind die Daten noch höchstens 30 Tage enthalten.</p>
+                <p><a href="<?= h(url('datenauskunft', ['id' => $id])) ?>">Vorher alle Daten des Kunden als Datei sichern</a></p>
+            <?php endif ?>
+            <form method="post" action="<?= h(url('loeschen', ['typ' => $typ, 'id' => $id])) ?>" class="buttons"><?= csrf_field() ?>
+                <button class="btn danger solid">Endgültig löschen</button><a class="btn" href="<?= h($back) ?>">Abbrechen</a></form>
+        </div>
+    <?php }, 'kunden');
+}
+
+/** Alle gespeicherten Daten eines Kunden, für Auskunftsanfragen nach Art. 15 DSGVO. */
+function page_datenauskunft(): void
+{
+    require_admin();
+    $c = find_or_404('kunde', get_id());
+    $label = function (string $typ, array $r): array {
+        $out = [];
+        foreach (entity($typ)['fields'] as $k => $f) {
+            $out[$f[0]] = $r[$k];
+        }
+        return $out + ['Angelegt am' => $r['created_at'], 'Zuletzt geändert am' => $r['updated_at']];
+    };
+    $out = ['Kundennummer' => 'K' . $c['id']] + $label('kunde', $c) + ['Fahrzeuge' => []];
+    foreach (rows('SELECT * FROM vehicles WHERE customer_id = ? ORDER BY id', [$c['id']]) as $v) {
+        $out['Fahrzeuge'][] = $label('fahrzeug', $v) + ['Historie' => array_map(fn ($e) => $label('eintrag', $e), rows('SELECT * FROM history WHERE vehicle_id = ? ORDER BY date, id', [$v['id']]))];
+    }
+    audit('Datenauskunft', 'kunde', (int) $c['id']);
+    header('Content-Type: application/json; charset=utf-8');
+    header('Content-Disposition: attachment; filename="datenauskunft-K' . $c['id'] . '.json"');
+    echo json_encode($out, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+}
+
+/* ---------- Anmeldung und Konto ---------- */
+
+function page_einrichtung(): void
+{
+    $code = setup_code();
+    $err = null;
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        $user = post('username');
+        $pw = post_raw('password');
+        $err = match (true) {
+            !hash_equals($code, strtoupper(post('code'))) => 'Der Einrichtungscode stimmt nicht.',
+            post('shop') === '' || mb_strlen(post('shop')) > 60 => 'Bitte den Namen der Werkstatt eingeben (höchstens 60 Zeichen).',
+            default => account_error($user, post('name')) ?? password_error($pw, $user) ?? ($pw !== post_raw('password2') ? 'Die Passwörter stimmen nicht überein.' : null),
+        };
+        if ($err) {
+            sleep(1);
+        } else {
+            $u = transaction(function () use ($user, $pw) {
+                if (val('SELECT COUNT(*) FROM users')) {
+                    return null;
+                }
+                set_setting('shop', post('shop'));
+                q("INSERT INTO users (username, name, password_hash, role, created_at) VALUES (?, ?, ?, 'admin', ?)", [$user, post('name'), password_hash($pw, PASSWORD_DEFAULT), now()]);
+                $id = (int) db()->lastInsertId();
+                audit('System eingerichtet', 'benutzer', $id, $id);
+                return row('SELECT * FROM users WHERE id = ?', [$id]);
+            });
+            if ($u) {
+                @unlink(data_dir() . '/einrichtungscode.txt');
+                login_session($u);
+            }
+            redirect(url('start'));
+        }
+    }
+    render('Einrichtung', function () use ($err) { ?>
+        <form class="card narrow" method="post" action="<?= h(url('einrichtung')) ?>">
+            <h1>Willkommen</h1><p>Richten Sie einmalig das System und Ihr Administratorkonto ein.</p>
+            <?php if ($err): ?><p class="flash bad" role="alert"><?= h($err) ?></p><?php endif ?>
+            <?= csrf_field() ?>
+            <label>Einrichtungscode<input name="code" required autocomplete="off" value="<?= h(post('code')) ?>"></label>
+            <p class="hint">Der Code steht auf dem Server in der Datei <code>data/einrichtungscode.txt</code>. Sie öffnen sie im Plesk-Dateimanager.</p>
+            <label>Name der Werkstatt<input name="shop" required maxlength="60" value="<?= h(post('shop')) ?>"></label>
+            <label>Ihr Name<input name="name" required maxlength="80" value="<?= h(post('name')) ?>"></label>
+            <label>Benutzername<input name="username" required maxlength="40" autocomplete="username" value="<?= h(post('username')) ?>"></label>
+            <label>Passwort<input type="password" name="password" required minlength="<?= PASSWORD_MIN ?>" autocomplete="new-password"></label>
+            <label>Passwort wiederholen<input type="password" name="password2" required autocomplete="new-password"></label>
+            <button class="btn primary">Einrichten</button>
+        </form>
+    <?php });
+}
+
+function page_anmelden(): void
+{
+    if (current_user()) {
+        redirect(url('start'));
+    }
+    $err = null;
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        $err = attempt_login(post('username'), post_raw('password'));
+        if ($err === null) {
+            redirect(url('start'));
+        }
+        http_response_code(401);
+    }
+    render('Anmelden', function () use ($err) { ?>
+        <form class="card narrow" method="post" action="<?= h(url('anmelden')) ?>">
+            <img src="assets/icon.png" alt="" width="64" height="64"><h1><?= h(setting('shop', 'Werkstatt')) ?></h1>
+            <?php if ($err): ?><p class="flash bad" role="alert"><?= h($err) ?></p><?php endif ?>
+            <?= csrf_field() ?>
+            <label>Benutzername<input name="username" required autofocus autocomplete="username" value="<?= h(post('username')) ?>"></label>
+            <label>Passwort<input type="password" name="password" required autocomplete="current-password"></label>
+            <button class="btn primary">Anmelden</button>
+        </form>
+    <?php });
+}
+
+function page_abmelden(): void
+{
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        $_SESSION = [];
+        session_regenerate_id(true);
+        $_SESSION['csrf'] = bin2hex(random_bytes(32));
+        flash('Sie sind abgemeldet.', 'info');
+    }
+    redirect(url('anmelden'));
+}
+
+function page_passwort(): void
+{
+    $u = current_user();
+    $err = null;
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        $_SESSION['pwtries'] = ($_SESSION['pwtries'] ?? 0) + 1;
+        $pw = post_raw('password');
+        $err = match (true) {
+            $_SESSION['pwtries'] > 10 => 'Zu viele Versuche. Bitte melden Sie sich ab und neu an.',
+            !password_verify(post_raw('old'), $u['password_hash']) => 'Das bisherige Passwort ist falsch.',
+            $pw === post_raw('old') => 'Bitte wählen Sie ein neues Passwort.',
+            $pw !== post_raw('password2') => 'Die neuen Passwörter stimmen nicht überein.',
+            default => password_error($pw, $u['username']),
+        };
+        if (!$err) {
+            set_password((int) $u['id'], $pw, false);
+            audit('Passwort geändert', 'benutzer', (int) $u['id']);
+            login_session(row('SELECT * FROM users WHERE id = ?', [$u['id']]));
+            unset($_SESSION['pwtries']);
+            flash('Passwort geändert. Andere Geräte wurden abgemeldet.');
+            redirect(url('start'));
+        }
+    }
+    render('Passwort ändern', function () use ($u, $err) { ?>
+        <form class="card narrow" method="post" action="<?= h(url('passwort')) ?>">
+            <h1>Passwort ändern</h1>
+            <?php if ($u['must_change']): ?><p>Bitte legen Sie vor der ersten Nutzung ein eigenes Passwort fest.</p><?php endif ?>
+            <?php if ($err): ?><p class="flash bad" role="alert"><?= h($err) ?></p><?php endif ?>
+            <?= csrf_field() ?><input type="hidden" name="username" autocomplete="username" value="<?= h($u['username']) ?>">
+            <label>Bisheriges Passwort<input type="password" name="old" required autocomplete="current-password"></label>
+            <label>Neues Passwort<input type="password" name="password" required minlength="<?= PASSWORD_MIN ?>" autocomplete="new-password"></label>
+            <p class="hint">Mindestens <?= PASSWORD_MIN ?> Zeichen. Gut geeignet sind mehrere zufällige Wörter.</p>
+            <label>Neues Passwort wiederholen<input type="password" name="password2" required autocomplete="new-password"></label>
+            <button class="btn primary">Speichern</button>
+        </form>
+    <?php });
+}
+
+/* ---------- Verwaltung ---------- */
+
+function account_error(string $username, string $name, int $except = 0): ?string
+{
+    return match (true) {
+        !preg_match('/^[A-Za-z0-9._-]{3,40}$/', $username) => 'Benutzername: 3 bis 40 Zeichen, nur Buchstaben ohne Umlaute, Ziffern, Punkt, Strich.',
+        $name === '' || mb_strlen($name) > 80 => 'Bitte einen Namen eingeben (höchstens 80 Zeichen).',
+        (bool) val('SELECT 1 FROM users WHERE username = ? AND id <> ?', [$username, $except]) => 'Diesen Benutzernamen gibt es schon.',
+        default => null,
+    };
+}
+
+function page_verwaltung(): void
+{
+    require_admin();
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        $err = admin_action(post('aktion'));
+        $err === null ? flash('Gespeichert.') : flash($err, 'bad');
+        redirect(url('verwaltung'));
+    }
+    $users = rows('SELECT * FROM users ORDER BY active DESC, fold(name)');
+    $log = rows('SELECT a.*, u.name FROM audit a LEFT JOIN users u ON u.id = a.user_id ORDER BY a.id DESC LIMIT 100');
+    $files = array_reverse(glob(data_dir() . '/backups/werkstatt-*.sqlite') ?: []);
+    render('Verwaltung', function () use ($users, $log, $files) { ?>
+        <h1>Verwaltung</h1>
+        <h2>Mitarbeiter</h2>
+        <div class="card list">
+            <?php foreach ($users as $u): ?>
+                <details class="row-details">
+                    <summary><span class="grow"><strong><?= h($u['name']) ?></strong> <small><?= h($u['username']) ?></small></span>
+                        <span class="tag"><?= $u['role'] === 'admin' ? 'Administrator' : 'Mitarbeiter' ?></span><?php if (!$u['active']): ?><span class="tag late">Gesperrt</span><?php endif ?>
+                        <small><?= $u['last_login'] ? 'zuletzt ' . h(de_date($u['last_login'])) : 'noch nie angemeldet' ?></small></summary>
+                    <form method="post" action="<?= h(url('verwaltung')) ?>" class="form"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $u['id'] ?>">
+                        <label>Name<input name="name" required maxlength="80" value="<?= h($u['name']) ?>"></label>
+                        <label>Rolle<select name="role"><option value="mitarbeiter">Mitarbeiter</option><option value="admin"<?= $u['role'] === 'admin' ? ' selected' : '' ?>>Administrator</option></select></label>
+                        <label>Zugang<select name="active"><option value="1">Aktiv</option><option value="0"<?= $u['active'] ? '' : ' selected' ?>>Gesperrt</option></select></label>
+                        <label>Neues Startpasswort<input type="password" name="password" autocomplete="new-password" placeholder="leer = unverändert"></label>
+                        <div class="buttons wide"><button class="btn primary" name="aktion" value="benutzer">Speichern</button></div>
+                    </form>
+                </details>
+            <?php endforeach ?>
+        </div>
+        <details class="card"><summary><strong>+ Neuer Mitarbeiter</strong></summary>
+            <form method="post" action="<?= h(url('verwaltung')) ?>" class="form"><?= csrf_field() ?>
+                <label>Name<input name="name" required maxlength="80"></label>
+                <label>Benutzername<input name="username" required maxlength="40" autocomplete="off"></label>
+                <label>Rolle<select name="role"><option value="mitarbeiter">Mitarbeiter</option><option value="admin">Administrator</option></select></label>
+                <label>Startpasswort<input type="password" name="password" required minlength="<?= PASSWORD_MIN ?>" autocomplete="new-password"></label>
+                <p class="hint wide">Das Startpasswort muss bei der ersten Anmeldung geändert werden. Mitarbeiter dürfen alles anlegen und bearbeiten, aber nichts löschen.</p>
+                <div class="buttons wide"><button class="btn primary" name="aktion" value="neu">Anlegen</button></div>
+            </form></details>
+        <h2>Werkstatt</h2>
+        <form method="post" action="<?= h(url('verwaltung')) ?>" class="card form"><?= csrf_field() ?>
+            <label>Name der Werkstatt<input name="shop" required maxlength="60" value="<?= h(setting('shop')) ?>"></label>
+            <div class="buttons wide"><button class="btn primary" name="aktion" value="werkstatt">Speichern</button></div></form>
+        <h2>Datensicherung</h2>
+        <section class="card">
+            <p>Bei der ersten Anmeldung des Tages wird automatisch ein Backup erstellt und 30 Tage aufbewahrt.
+                Letztes Backup: <strong><?= $files ? h(de_date(date('Y-m-d H:i:s', filemtime($files[0])))) : 'noch keines' ?></strong></p>
+            <form method="post" action="<?= h(url('backup')) ?>" data-download><?= csrf_field() ?><button class="btn">Aktuelles Backup herunterladen</button></form>
+            <p class="hint">Die Datei enthält alle Kundendaten. Bewahren Sie sie verschlüsselt oder unter Verschluss auf.</p>
+        </section>
+        <h2>Protokoll</h2>
+        <div class="card scroll"><table><thead><tr><th>Zeit</th><th>Benutzer</th><th>Vorgang</th><th>Bereich</th><th>Nr.</th></tr></thead><tbody>
+            <?php foreach ($log as $a): ?><tr><td><?= h(de_date($a['at'])) ?></td><td><?= h($a['name'] ?? '–') ?></td><td><?= h($a['action']) ?></td><td><?= h(ucfirst($a['entity'])) ?></td><td><?= h($a['entity_id']) ?></td></tr><?php endforeach ?>
+        </tbody></table></div>
+    <?php }, 'verwaltung');
+}
+
+function admin_action(string $action): ?string
+{
+    if ($action === 'werkstatt') {
+        if (post('shop') === '' || mb_strlen(post('shop')) > 60) {
+            return 'Bitte einen Namen eingeben (höchstens 60 Zeichen).';
+        }
+        set_setting('shop', post('shop'));
+        audit('Einstellungen geändert');
+        return null;
+    }
+    $role = post('role') === 'admin' ? 'admin' : 'mitarbeiter';
+    $pw = post_raw('password');
+    if ($action === 'neu') {
+        if ($e = account_error(post('username'), post('name')) ?? password_error($pw, post('username'))) {
+            return $e;
+        }
+        q('INSERT INTO users (username, name, password_hash, role, must_change, created_at) VALUES (?, ?, ?, ?, 1, ?)',
+            [post('username'), post('name'), password_hash($pw, PASSWORD_DEFAULT), $role, now()]);
+        audit('Angelegt', 'benutzer', (int) db()->lastInsertId());
+        return null;
+    }
+    if ($action === 'benutzer') {
+        $u = row('SELECT * FROM users WHERE id = ?', [(int) post('id')]) ?? fail(404, 'Benutzer nicht gefunden.');
+        $id = (int) $u['id'];
+        $active = post('active') === '1' ? 1 : 0;
+        if ($e = account_error($u['username'], post('name'), $id) ?? ($pw !== '' ? password_error($pw, $u['username']) : null)) {
+            return $e;
+        }
+        if ($id === (int) current_user()['id'] && (!$active || $role !== 'admin')) {
+            return 'Sie können sich nicht selbst sperren oder die Administratorrechte entziehen.';
+        }
+        if ($id === (int) current_user()['id'] && $pw !== '') {
+            return 'Ihr eigenes Passwort ändern Sie unten im Menü über „Passwort ändern“.';
+        }
+        q('UPDATE users SET name = ?, role = ?, active = ? WHERE id = ?', [post('name'), $role, $active, $id]);
+        if (!$active) {
+            q('UPDATE users SET epoch = epoch + 1 WHERE id = ?', [$id]);
+        }
+        if ($pw !== '') {
+            set_password($id, $pw, true);
+        }
+        audit($pw !== '' ? 'Passwort zurückgesetzt' : 'Geändert', 'benutzer', $id);
+        return null;
+    }
+    return 'Unbekannte Aktion.';
+}
+
+function page_backup(): void
+{
+    require_admin();
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+        redirect(url('verwaltung'));
+    }
+    $file = data_dir() . '/backups/download-' . bin2hex(random_bytes(8)) . '.sqlite';
+    backup_to($file);
+    audit('Backup heruntergeladen');
+    header('Content-Type: application/octet-stream');
+    header('Content-Length: ' . filesize($file));
+    header('Content-Disposition: attachment; filename="werkstatt-' . date('Y-m-d-Hi') . '.sqlite"');
+    $h = fopen($file, 'rb');
+    unlink($file); // Bleibt lesbar, bis die Übertragung fertig ist
+    while (ob_get_level()) {
+        ob_end_clean();
+    }
+    fpassthru($h);
+}
