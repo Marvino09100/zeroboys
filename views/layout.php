@@ -25,9 +25,9 @@ $v = fn(string $f) => "/assets/$f?v=" . filemtime(ROOT . "/public/assets/$f");
 <meta property="og:image" content="<?= e(base_url()) ?>/assets/og.png">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<?php endif; ?><meta name="theme-color" content="#3a2c78">
+<?php endif; ?><meta name="theme-color" content="#2a1c63">
 <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
-<link rel="preload" href="/assets/overpass.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/anybody.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="<?= $v('style.css') ?>">
 <link rel="alternate" type="application/rss+xml" title="RSS" href="/feed.xml">
 <script src="<?= $v('app.js') ?>" defer></script>
@@ -35,29 +35,25 @@ $v = fn(string $f) => "/assets/$f?v=" . filemtime(ROOT . "/public/assets/$f");
 <?php endforeach; ?></head>
 <body<?= $user ? ' data-user' : '' ?>>
 <a class="skip" href="#main"><?= t('skip') ?></a>
-<div class="head"><header class="top">
+<header class="head"><div class="bar">
   <a class="brand" href="<?= url('/') ?>"><?= e(config('site_name')) ?></a>
-  <form class="search" action="<?= url('/search') ?>" role="search">
-    <input type="search" name="q" aria-label="<?= t('search_label') ?>" placeholder="<?= t('search_ph') ?>" value="<?= e($q ?? '') ?>" maxlength="80" required>
-    <button><?= t('search') ?></button>
-  </form>
-  <nav class="tools" aria-label="<?= t('language') ?>">
-<?php if (count(languages()) > 1): foreach (languages() as $l): ?>
-    <a href="<?= e($switch[$l] ?? url('/', $l)) ?>" hreflang="<?= $l ?>" lang="<?= $l ?>" title="<?= e(t('name', [], $l)) ?>"<?= $l === lang() ? ' aria-current="true"' : '' ?>><?= strtoupper($l) ?></a>
-<?php endforeach; endif; ?>
+  <nav class="cats" aria-label="<?= t('categories') ?>"><ul>
+<?php foreach (CATEGORIES as $k): ?>    <li><a href="<?= cat_url($k) ?>"<?= ($c ?? $en['category'] ?? '') === $k ? ' aria-current="true"' : '' ?>><?= e(cat($k)['name']) ?></a></li>
+<?php endforeach; ?>  </ul></nav>
+  <div class="tools">
+    <a class="find" href="<?= url('/search') ?>" aria-label="<?= t('search') ?>" title="<?= t('search') ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5,15.5L21,21"/></svg></a>
+<?php if (count(languages()) > 1): ?>    <nav class="langs" aria-label="<?= t('language') ?>"><?php foreach (languages() as $l): ?><a href="<?= e($switch[$l] ?? url('/', $l)) ?>" hreflang="<?= $l ?>" lang="<?= $l ?>" title="<?= e(t('name', [], $l)) ?>"<?= $l === lang() ? ' aria-current="true"' : '' ?>><?= strtoupper($l) ?></a><?php endforeach; ?></nav>
+<?php endif; ?>
     <a class="acct" href="<?= url($user ? '/account' : '/login') ?>"><?= t($user ? 'account' : 'login') ?></a>
-  </nav>
-</header></div>
-<nav class="cats" aria-label="<?= t('categories') ?>"><ul>
-<?php foreach (CATEGORIES as $k): ?>  <li><a href="<?= cat_url($k) ?>"<?= ($c ?? $en['category'] ?? '') === $k ? ' aria-current="true"' : '' ?>><?= e(cat($k)['name']) ?></a></li>
-<?php endforeach; ?></ul></nav>
+  </div>
+</div></header>
 <?= $hero ?? '' ?>
 <main<?= isset($hero) ? '' : ' id="main"' ?>>
 <?= $content ?>
 </main>
 <footer>
   <p><?= t('fan_note') ?></p>
-  <p><a href="<?= url('/impressum') ?>"><?= t('imprint') ?></a> <a href="<?= url('/datenschutz') ?>"><?= t('privacy') ?></a> <a href="/feed.xml">RSS</a><?php if ($user && $user['admin']): ?> <a href="/admin">Admin</a><?php endif; ?></p>
+  <p><a href="<?= url('/impressum') ?>"><?= t('imprint') ?></a> <a href="<?= url('/datenschutz') ?>"><?= t('privacy') ?></a> <a href="/feed.xml">RSS</a> <button type="button" id="motion" hidden data-on="<?= e(t('motion_off')) ?>" data-off="<?= e(t('motion_on')) ?>"></button><?php if ($user && $user['admin']): ?> <a href="/admin">Admin</a><?php endif; ?></p>
 </footer>
 </body>
 </html>

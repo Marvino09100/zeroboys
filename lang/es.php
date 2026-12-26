@@ -10,6 +10,7 @@ return [
     'search_none' => 'No hay resultados para «{q}». Prueba con una palabra más corta o mira las categorías.',
     'only_open' => 'Mostrar solo pendientes', 'filter_ph' => 'Filtrar esta lista', 'filter_none' => 'Ninguna entrada coincide con el filtro.',
     'tick' => 'Hecho: {title}', 'where' => 'Ubicación', 'unlock' => 'Desbloqueo', 'code' => 'Código', 'code_unknown' => 'Secuencia aún sin confirmar',
+    'play' => 'Reproducir la secuencia', 'mark' => 'Marcar como hecho', 'motion_off' => 'Detener animaciones', 'motion_on' => 'Activar animaciones',
     'missable' => 'Se puede perder', 'trust_mehrere' => 'Varias fuentes', 'trust_einzeln' => 'Una fuente', 'trust_uneinig' => 'Fuentes contradictorias',
     'sources' => 'Para saber más', 'updated' => 'Actualizado: {date}', 'more_in' => 'Más de {cat}', 'details' => 'Detalles',
     'categories' => 'Categorías', 'home' => 'Inicio', 'skip' => 'Ir al contenido', 'language' => 'Idioma',
@@ -36,7 +37,7 @@ return [
     'cats' => [
         'easter-eggs' => ['slug' => 'easter-eggs', 'name' => 'Easter eggs', 'title' => 'Easter eggs de GTA 6: lista con ubicaciones',
             'desc' => 'Easter eggs de GTA 6 con ubicación para marcar: guiños a películas, series y juegos anteriores de GTA.', 'intro' => 'Guiños a películas, series, otros juegos y entregas anteriores de GTA, con su ubicación.'],
-        'cheats' => ['slug' => 'trucos', 'name' => 'Trucos', 'short' => 'Secuencias para PS5 y Xbox y lo que hay que hacer para desbloquear cada truco.', 'title' => 'Trucos de GTA 6 para PS5 y Xbox: códigos y desbloqueo',
+        'cheats' => ['slug' => 'trucos', 'name' => 'Trucos', 'title' => 'Trucos de GTA 6 para PS5 y Xbox: códigos y desbloqueo',
             'desc' => 'Trucos de GTA 6 para PS5 y Xbox Series X|S con la secuencia de botones y la tarea que desbloquea cada uno.', 'intro' => 'Abre el móvil, mantén L1 y pulsa R1 (Xbox: LB y RB) e introduce la secuencia en la cruceta. Solo funciona tras la historia principal. Guarda antes a mano: tras el primer truco no hay trofeos ni logros en esa sesión.'],
         'geheimnisse' => ['slug' => 'secretos', 'name' => 'Secretos', 'title' => 'Secretos de GTA 6: misiones y lugares ocultos',
             'desc' => 'Misiones ocultas y lugares inquietantes de GTA 6: abducción ovni, Skunk Ape, barco fantasma y más.', 'intro' => 'Misiones ocultas y lugares inquietantes que el juego no te señala. Atención: las entradas cuentan lo que pasa.'],

@@ -10,6 +10,7 @@ return [
     'search_none' => 'Aucun résultat pour « {q} ». Essaie un mot plus court ou parcours les catégories.',
     'only_open' => 'Afficher seulement le reste à faire', 'filter_ph' => 'Filtrer cette liste', 'filter_none' => 'Aucune entrée ne correspond au filtre.',
     'tick' => 'Fait : {title}', 'where' => 'Emplacement', 'unlock' => 'Déblocage', 'code' => 'Code', 'code_unknown' => 'Séquence pas encore confirmée',
+    'play' => 'Lire la séquence', 'mark' => 'Marquer comme fait', 'motion_off' => 'Arrêter les animations', 'motion_on' => 'Lancer les animations',
     'missable' => 'Manquable', 'trust_mehrere' => 'Plusieurs sources', 'trust_einzeln' => 'Une source', 'trust_uneinig' => 'Sources en désaccord',
     'sources' => 'Pour en savoir plus', 'updated' => 'Mise à jour : {date}', 'more_in' => 'Plus dans {cat}', 'details' => 'Détails',
     'categories' => 'Catégories', 'home' => 'Accueil', 'skip' => 'Aller au contenu', 'language' => 'Langue',
@@ -36,7 +37,7 @@ return [
     'cats' => [
         'easter-eggs' => ['slug' => 'easter-eggs', 'name' => 'Easter eggs', 'title' => 'Easter eggs de GTA 6 : liste avec emplacements',
             'desc' => 'Les easter eggs de GTA 6 avec leur emplacement : clins d’œil aux films, séries et anciens GTA.', 'intro' => 'Clins d’œil aux films, séries, autres jeux et anciens GTA, avec leur emplacement.'],
-        'cheats' => ['slug' => 'codes-de-triche', 'name' => 'Codes de triche', 'short' => 'Séquences pour PS5 et Xbox, et ce qu’il faut faire pour débloquer chaque code.', 'title' => 'Codes de triche GTA 6 pour PS5 et Xbox',
+        'cheats' => ['slug' => 'codes-de-triche', 'name' => 'Codes de triche', 'title' => 'Codes de triche GTA 6 pour PS5 et Xbox',
             'desc' => 'Codes de triche GTA 6 pour PS5 et Xbox Series X|S avec la séquence et la tâche qui débloque chaque code.', 'intro' => 'Ouvre le téléphone, maintiens L1 et appuie sur R1 (Xbox : LB et RB), puis saisis la séquence sur la croix. Cela ne marche qu’après l’histoire principale. Sauvegarde avant : après le premier code, plus de trophées ni de succès pour la session.'],
         'geheimnisse' => ['slug' => 'secrets', 'name' => 'Secrets', 'title' => 'Secrets de GTA 6 : quêtes et lieux cachés',
             'desc' => 'Quêtes cachées et lieux inquiétants de GTA 6 : enlèvement par un ovni, Skunk Ape, bateau fantôme et plus.', 'intro' => 'Quêtes cachées et lieux inquiétants que le jeu ne signale pas. Attention : les entrées dévoilent le déroulement.'],
