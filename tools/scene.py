@@ -1,6 +1,7 @@
 """Zeichnet die Ebenen der Startszene (public/assets/scene-*.svg). Aufruf: python3 tools/scene.py
 
-Alle Ebenen teilen sich ein Koordinatensystem von 1920 x 900 und liegen im Browser übereinander."""
+Alle Ebenen teilen sich ein Koordinatensystem von 1920 x 900 und liegen im Browser übereinander.
+Jede ist auf ihren Inhalt zugeschnitten; die Lage steht in style.css (top/height = Ausschnitt / 900)."""
 import math, random
 from pathlib import Path
 
@@ -85,7 +86,7 @@ while x < W:
     w, h = R.randint(45, 100), R.randint(50, 190)
     far.append(f"M{x},{SHORE}v{-h}h{w}V{SHORE}z")
     x += w + R.randint(-14, 26)
-save("scene-far.svg", f'<path d="{"".join(far)}" fill="url(#a)"/>', grad("a", SHORE - 190, SHORE, (0, "#d8689c", .75), (1, "#ffb98a", .9)))
+save("scene-far.svg", f'<path d="{"".join(far)}" fill="url(#a)"/>', grad("a", SHORE - 190, SHORE, (0, "#d8689c", .75), (1, "#ffb98a", .9)), "0 560 1920 210")
 
 # Türme, zum Wasser hin im Dunst
 T = [(-20, 130, 226, "round"), (118, 84, 140, "slab"), (214, 108, 186, "grid"), (404, 76, 120, "slab"), (520, 96, 204, "grid"), (624, 120, 150, "grid"),
@@ -93,8 +94,8 @@ T = [(-20, 130, 226, "round"), (118, 84, 140, "slab"), (214, 108, 186, "grid"), 
      (1420, 112, 350, "round"), (1540, 80, 250, "grid"), (1640, 124, 300, "slab"), (1776, 88, 384, "step"), (1866, 90, 210, "grid")]
 body = "".join(tower(*t) for t in T)
 fg = grad("f", 350, SHORE, (0, "#b06bb8", 1), (.55, "#d77cab", 1), (1, "#ffb088", 1)) + grad("s", 350, SHORE, (0, "#5f3d9c", 1), (.6, "#8a55a8", 1), (1, "#cf7b9c", 1))
-save("scene-city.svg", body, fg)
-save("scene-lights.svg", f'<path d="{"".join(lights)}" fill="#ffe6a6"/>')
+save("scene-city.svg", body, fg, "0 265 1920 500")
+save("scene-lights.svg", f'<path d="{"".join(lights)}" fill="#ffe6a6"/>', "", "0 265 1920 500")
 
 # Ufer mit kleinen Palmen, davor die Hochbrücke
 g = [f"M0,{SHORE + 8}V{SHORE - 16}"]
@@ -110,7 +111,7 @@ for x in range(1090, W + 60, 150):
     y = ry(x) + 12
     o.append(poly([(x - 30, y), (x + 30, y), (x + 12, y + 26), (x + 12, SHORE + 22), (x - 12, SHORE + 22), (x - 12, y + 26)], "#3a2873"))
 o.append(poly([(1000, 742), (1960, 618), (1960, 640), (1000, 764)], "#573791") + poly([(1000, 735), (1960, 611), (1960, 621), (1000, 745)], "#f0a8bf"))
-save("scene-shore.svg", "".join(o))
+save("scene-shore.svg", "".join(o), "", "0 595 1920 195")
 
 # Palmen im Vordergrund, einzeln, damit sie sich wiegen können
 pg = grad("g", 0, 760, (0, "#26195a", 1), (.6, "#3b2778", 1), (1, "#1f1549", 1))

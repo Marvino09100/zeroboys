@@ -23,7 +23,7 @@ h1{font-size:clamp(1.9rem,4.8vw,3.5rem);font-stretch:112%;letter-spacing:-.015em
 
 /* Schwebende Leiste */
 .head{position:fixed;inset:.7rem 0 auto;z-index:10;padding-inline:clamp(.6rem,2vw,1.5rem);pointer-events:none}
-.bar{pointer-events:auto;view-transition-name:head;max-width:78rem;margin:auto;display:flex;align-items:center;gap:.4rem 1rem;padding:.4rem .5rem .4rem 1.2rem;border-radius:1.6rem;background:rgb(21 14 51/.8);backdrop-filter:blur(16px) saturate(1.5);-webkit-backdrop-filter:blur(16px) saturate(1.5)}
+.bar{pointer-events:auto;view-transition-name:head;max-width:78rem;margin:auto;display:flex;align-items:center;gap:.4rem 1rem;padding:.4rem .5rem .4rem 1.2rem;border-radius:1.6rem;background:rgb(21 14 51/.94)}
 .brand{font-size:1.25rem;font-stretch:130%;color:var(--ink);text-decoration:none;transition:font-stretch .4s var(--out)}
 .brand:hover{font-stretch:75%}
 .cats{flex:1;min-width:0}
@@ -38,45 +38,59 @@ h1{font-size:clamp(1.9rem,4.8vw,3.5rem);font-stretch:112%;letter-spacing:-.015em
 .tools .acct{background:var(--sun);color:var(--dark);font-weight:700;padding-inline:1.1rem}
 .tools .acct:hover{background:var(--ink)}
 
-/* Startszene. --s: 0 oben bis 1 weggescrollt, --x/--y: Zeiger von -1 bis 1 (app.js) */
-.hero{--s:0;--x:0;--y:0;position:relative;height:clamp(42rem,100svh,64rem);overflow:hidden;background:linear-gradient(#2a1c63 0,#4b2f8a 30%,#8d4297 55%,#d9578c 71%,#ff9170 82%,#ffc27a 90%)}
-.hero::before{content:"";position:absolute;inset:0;background:radial-gradient(1.5px 1.5px at 12% 22%,#fff,#0000),radial-gradient(2px 2px at 28% 12%,#fff,#0000),radial-gradient(1.5px 1.5px at 43% 30%,#fff,#0000),radial-gradient(2px 2px at 61% 9%,#fff,#0000),radial-gradient(1.5px 1.5px at 74% 26%,#fff,#0000),radial-gradient(2px 2px at 88% 15%,#fff,#0000),radial-gradient(1.5px 1.5px at 94% 38%,#fff,#0000),radial-gradient(1.5px 1.5px at 6% 41%,#fff,#0000),linear-gradient(#0d0828,#2a1a66 60%,#6b3488);opacity:calc(var(--s)*1.15)}
+/* Startszene. Es bewegen sich nur transform, translate und opacity: Das übernimmt die Grafikkarte, ohne neu zu malen. */
+.hero{position:relative;height:clamp(42rem,100svh,64rem);overflow:hidden;background:linear-gradient(#2a1c63 0,#4b2f8a 30%,#8d4297 55%,#d9578c 71%,#ff9170 82%,#ffc27a 90%)}
+.hero::before{content:"";position:absolute;inset:0;background:radial-gradient(1.5px 1.5px at 12% 22%,#fff,#0000),radial-gradient(2px 2px at 28% 12%,#fff,#0000),radial-gradient(1.5px 1.5px at 43% 30%,#fff,#0000),radial-gradient(2px 2px at 61% 9%,#fff,#0000),radial-gradient(1.5px 1.5px at 74% 26%,#fff,#0000),radial-gradient(2px 2px at 88% 15%,#fff,#0000),radial-gradient(1.5px 1.5px at 94% 38%,#fff,#0000),radial-gradient(1.5px 1.5px at 6% 41%,#fff,#0000),linear-gradient(#0d0828,#2a1a66 60%,#6b3488);opacity:0;--to:1}
 .hero::after{content:"";position:absolute;inset:auto 0 0;height:9rem;background:linear-gradient(#0000,var(--ground))}
-.hero .in{position:relative;z-index:2;max-width:76rem;margin:auto;padding:clamp(8.5rem,17vh,11rem) clamp(1rem,4vw,2rem) 0;translate:0 calc(var(--s)*-5rem)}
+.hero .in{position:relative;z-index:2;max-width:76rem;margin:auto;padding:clamp(8.5rem,17vh,11rem) clamp(1rem,4vw,2rem) 0;--y:-5rem}
 .hero h1{font-size:clamp(3.1rem,11.5vw,9.4rem);line-height:.86;letter-spacing:-.03em;margin-left:-.04em}
-.hero h1 span{display:block;width:fit-content;animation:stretch 1.3s var(--out) both}
+.hero h1 span{display:block;width:fit-content;transform-origin:0 50%;animation:stretch 1.1s var(--out) both}
 .hero .w1{font-stretch:150%}
-.hero .w2{font-stretch:88%;--from:50%;animation-delay:.12s}
-@keyframes stretch{from{font-stretch:50%;translate:0 .12em}}
+.hero .w2{font-stretch:88%;animation-delay:.1s}
+@keyframes stretch{from{transform:translateY(.12em) scaleX(.45)}}
 .hero p{font-size:clamp(1.1rem,2vw,1.35rem);font-weight:500;max-width:34rem;margin:1.2rem 0 1.3rem}
-.hero .in>:not(h1){animation:rise .9s .35s var(--out) both}
-@keyframes rise{from{opacity:0;translate:0 1.5rem}}
-.scene{position:absolute;bottom:0;left:50%;width:max(100%,82rem);aspect-ratio:1920/900;translate:-50%}
-.l{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.sun{position:absolute;left:58%;bottom:19%;width:19%;aspect-ratio:1;border-radius:50%;background:#ffe1a1;box-shadow:0 0 7rem 3rem rgb(255 190 120/.55);translate:calc(var(--x)*.5rem) calc(var(--s)*19rem)}
-.far{translate:calc(var(--x)*-.4rem) calc(var(--s)*4rem)}
-.city{translate:calc(var(--x)*-.9rem) calc(var(--s)*2.4rem)}
-.city:not(.lights),.far{filter:brightness(calc(1 - var(--s)*.5))}
-.lights{opacity:calc(.35 + var(--s)*1.4)}
-.shore{translate:calc(var(--x)*-1.5rem) calc(var(--s)*1rem);scale:1.03}
+.hero .in>:not(h1){animation:rise .8s .25s var(--out) both}
+@keyframes rise{from{opacity:0;transform:translateY(1.5rem)}}
+.scene{position:absolute;bottom:0;left:50%;width:max(100%,82rem);aspect-ratio:1920/900;margin-left:calc(max(100%,82rem)/-2);container-type:inline-size}
+.l{position:absolute;inset:0;width:100%;height:100%}
+.sun{position:absolute;left:46.5%;bottom:-5.6%;width:42%;aspect-ratio:1;border-radius:50%;background:radial-gradient(closest-side,#ffe1a1 45%,rgb(255 195 125/.6) 45.6%,rgb(255 175 120/.2) 70%,#0000);--y:19rem}
+.far{--y:4rem;top:62.22%;height:23.33%}
+.city{--y:2.4rem;top:29.44%;height:55.56%}
+.shore img{top:66.11%;height:21.67%}
+.shore{scale:1.03;--y:1rem}
+.night{position:absolute;inset:-60% 0 0;background:#160d38;opacity:0;--to:.55}
+.lights{opacity:.35;--to:1}
 .water{position:absolute;inset:84% -2% 0;background:linear-gradient(#a5549b,#4a2c86 45%,#1c1244)}
-.road{transform:translate(1000px,737px) rotate(-7.36deg)}
-.drive{animation:drive 13s linear infinite}
-.d1{animation-duration:17s;animation-delay:-6s}.d2{animation-duration:11s;animation-delay:-9s}.d3{animation-duration:20s;animation-delay:-13s}
-@keyframes drive{from{transform:translate(-60px,-15px)}to{transform:translate(1100px,-15px)}}
-.yacht{animation:sail 60s linear infinite}
-@keyframes sail{from{transform:translate(-220px,772px)}25%{transform:translate(340px,776px)}50%{transform:translate(900px,771px)}75%{transform:translate(1460px,776px)}to{transform:translate(2020px,772px)}}
-.glints{fill:#ffc9a0;animation:glint 5s ease-in-out infinite alternate}
-.g2{fill:#ff8fb4;animation-delay:-2.5s;animation-duration:6.5s}
-@keyframes glint{from{opacity:.15;transform:translateX(-26px)}to{opacity:.75;transform:translateX(26px)}}
-.flock{fill:#3b2778;animation:fly 46s linear -14s infinite}
-@keyframes fly{from{transform:translate(1050px,360px) scale(.6);opacity:0}12%{opacity:1}to{transform:translate(2060px,330px) scale(1.5)}}
-.bird{transform-box:fill-box;transform-origin:center;animation:flap .7s ease-in-out infinite alternate}
-@keyframes flap{to{transform:scaleY(.3)}}
-.palm{position:absolute;bottom:-6%;height:96%;transform-origin:62% 100%;translate:calc(var(--x)*-2.6rem) calc(var(--s)*-3rem);animation:sway 7s ease-in-out infinite alternate}
+.palm{position:absolute;bottom:-6%;height:96%;aspect-ratio:640/760;--y:-3rem}
+.palm img{display:block;height:100%;transform-origin:62% 100%;animation:sway 7s ease-in-out infinite alternate}
 .palm.a{right:-7%}
-.palm.b{left:-13%;bottom:-24%;height:78%;transform-origin:36% 100%;animation-duration:8.5s;animation-delay:-3s}
+.palm.b{left:-13%;bottom:-24%;height:78%}
+.palm.b img{transform-origin:36% 100%;animation-duration:8.5s;animation-delay:-3s}
 @keyframes sway{from{transform:rotate(-1.6deg)}to{transform:rotate(1.8deg)}}
+
+/* Sonnenuntergang beim Scrollen. Ohne scroll() (z. B. Firefox) stellt app.js --s von 0 bis 1 */
+.hero .in,.sun,.far,.city,.shore,.palm{animation:shift 1s linear both;will-change:transform,translate}
+.hero::before,.night,.lights{animation:dusk 1s linear both;will-change:opacity}
+.hero::before,.night,.lights,.hero .in,.sun,.far,.city,.shore,.palm{animation-play-state:paused;animation-delay:calc(var(--s,0)*-1s)}
+@supports(animation-timeline:scroll()){.hero::before,.night,.lights,.hero .in,.sun,.far,.city,.shore,.palm{animation-play-state:running;animation-delay:0s;animation-timeline:scroll(root);animation-range:0 clamp(42rem,100svh,64rem)}}
+@keyframes shift{to{translate:0 var(--y)}}
+@keyframes dusk{to{opacity:var(--to)}}
+
+/* Alles auf dem Wasser und der Brücke: Maße in cqw = Anteil der Szenenbreite */
+.road{position:absolute;left:52.083cqw;top:38.385cqw;transform:rotate(-7.36deg)}
+.drive{position:absolute;left:0;top:-.8cqw;width:2.66cqw;overflow:visible;animation:drive 13s linear infinite}
+.d1{animation-duration:17s;animation-delay:-6s}.d2{animation-duration:11s;animation-delay:-9s}.d3{animation-duration:20s;animation-delay:-13s}
+@keyframes drive{from{transform:translateX(-3.2cqw)}to{transform:translateX(57cqw)}}
+.yacht{position:absolute;left:0;top:40.2cqw;width:10.4cqw;animation:sail 60s linear infinite}
+@keyframes sail{from{transform:translate(-11.5cqw,0)}25%{transform:translate(17.7cqw,.2cqw)}50%{transform:translate(46.9cqw,-.05cqw)}75%{transform:translate(76cqw,.2cqw)}to{transform:translate(105cqw,0)}}
+.glints{position:absolute;left:0;top:40.625cqw;width:100%;fill:#ffc9a0;animation:glint 5s ease-in-out infinite alternate}
+.g2{fill:#ff8fb4;animation-delay:-2.5s;animation-duration:6.5s}
+@keyframes glint{from{opacity:.15;transform:translateX(-1.4cqw)}to{opacity:.75;transform:translateX(1.4cqw)}}
+.flock{position:absolute;left:0;top:0;fill:#3b2778;animation:fly 46s linear -14s infinite}
+@keyframes fly{from{transform:translate(54.7cqw,18.7cqw) scale(.6);opacity:0}12%{opacity:1}to{transform:translate(107cqw,17.2cqw) scale(1.5)}}
+.bird{position:absolute;left:0;top:0;width:3.6cqw;animation:flap .7s ease-in-out infinite alternate}
+.b1{left:3.2cqw;top:1.4cqw;width:2.9cqw;animation-delay:-.3s}.b2{left:-2.4cqw;top:1.8cqw;width:2.5cqw;animation-delay:-.5s}
+@keyframes flap{to{transform:scaleY(.3)}}
 
 /* Fortschritt: Das Auto fährt die Strecke ab */
 .prog{font-variant-numeric:tabular-nums}
@@ -85,15 +99,14 @@ h1{font-size:clamp(1.9rem,4.8vw,3.5rem);font-stretch:112%;letter-spacing:-.015em
 .track svg{position:absolute;bottom:-3px;width:6rem;left:calc(var(--p,0)*1%);translate:calc(var(--p,0)*-1%);transition:left .9s var(--out),translate .9s var(--out)}
 div.prog>span{font-weight:700}
 .wheel{transform-box:fill-box;transform-origin:center}
-.scene .wheel,.ride .wheel{animation:spin .8s linear infinite}
+.ride .wheel{animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(1turn)}}
 .search{display:flex;gap:.4rem;max-width:27rem;margin-top:1.3rem;padding:.35rem;border-radius:1.8rem;background:rgb(21 14 51/.72)}
 .search input{flex:1;min-width:0;background:none;border:0;padding-left:1rem;border-radius:1.4rem}
 
 /* Poster */
 .posters{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(12,1fr);grid-auto-rows:17.5rem;gap:clamp(.7rem,1.4vw,1.1rem);position:relative;z-index:3;margin-top:-3rem}
-.poster{position:relative;display:block;height:100%;overflow:hidden;border-radius:2rem;padding:1.5rem 1.6rem;color:#fff;text-decoration:none;isolation:isolate;transform:perspective(60rem) rotateX(calc(var(--ty,0)*-5deg)) rotateY(calc(var(--tx,0)*5deg));transition:transform .5s var(--out)}
-.poster:hover{transition-duration:.12s}
+.poster{position:relative;display:block;height:100%;overflow:hidden;border-radius:2rem;padding:1.5rem 1.6rem;color:#fff;text-decoration:none;isolation:isolate;transition:transform .35s var(--out)}
 .poster,.chero{background:linear-gradient(170deg,var(--a) 15%,var(--b) 62%,var(--c,var(--b)))}
 .poster h2{font-size:clamp(1.6rem,2.6vw,2.4rem);font-stretch:66%;line-height:.95;position:relative;z-index:1;width:fit-content;max-width:100%;transition:font-stretch .5s var(--out)}
 .poster:hover h2,.poster:focus-visible h2{font-stretch:84%}
@@ -116,7 +129,6 @@ div.prog>span{font-weight:700}
 .posters>:nth-child(4) .motif{height:70%}
 .posters>:nth-child(5) .motif{height:88%;right:0;bottom:-1px}
 .c-easter-eggs{--a:#8a2a86;--b:#f0568f;--c:#ffa35e}.c-cheats{--a:#33249a;--b:#6d49d8;--c:#a45fd8}.c-geheimnisse{--a:#0d1645;--b:#1e4a8c;--c:#2b9d9d}.c-tipps{--a:#1b56b4;--b:#3f9be6;--c:#86d8ee}.c-waffen-und-autos{--a:#a8284e;--b:#f0606a;--c:#ffb566}.c-tresor-codes{--a:#3a1a66;--b:#8a3a94;--c:#c5588f}.c-sammelobjekte{--a:#0d6470;--b:#1fa3a0;--c:#9fe0c0}
-.c-easter-eggs .motif{view-transition-name:m1}.c-cheats .motif{view-transition-name:m2}.c-geheimnisse .motif{view-transition-name:m3}.c-tipps .motif{view-transition-name:m4}.c-waffen-und-autos .motif{view-transition-name:m5}.c-tresor-codes .motif{view-transition-name:m6}.c-sammelobjekte .motif{view-transition-name:m7}
 
 /* Bewegung in den Motiven */
 .wobble{transform-origin:160px 280px;animation:wobble 4.5s ease-in-out infinite}
@@ -158,6 +170,7 @@ div.prog>span{font-weight:700}
 .chero{padding-top:7.5rem;overflow:hidden;border-radius:0 0 2.5rem 2.5rem}
 .chero .in{position:relative;max-width:76rem;margin:auto;padding:0 clamp(1rem,4vw,2rem) 2.4rem;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1rem 3rem;align-items:end}
 .chero h1{animation:rise .7s var(--out) both}
+.chero .motif{view-transition-name:motif}
 .chero p{max-width:38rem;font-weight:500;margin:1rem 0 1.2rem}
 .chero .motif{position:static;height:clamp(13rem,27vw,21rem);margin-bottom:-2.6rem}
 .chero.small .motif{height:clamp(10rem,20vw,15rem)}
@@ -277,5 +290,6 @@ td small{overflow-wrap:anywhere}
 .hero{height:clamp(44rem,100svh,54rem)}.scene{left:36%}.palm.a{right:18%;height:62%;bottom:-3%}.palm.b{display:none}
 .chero .in{grid-template-columns:1fr}.chero .motif,.chero.small .motif{height:10.5rem;justify-self:end;margin-top:-1.5rem}.chero{border-radius:0 0 1.8rem 1.8rem}.list .item{padding:1.15rem 1rem;gap:.9rem}}
 
+.still :is(.list .item,.posters>li,.links li,.split details,.hero .in,.sun,.far,.city,.shore,.palm){animation:none!important}
 .still *,.still ::before,.still ::after{animation-play-state:paused!important}
 @media(prefers-reduced-motion:reduce){*,::before,::after{animation:none!important;transition:none!important}::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}

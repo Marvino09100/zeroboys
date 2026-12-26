@@ -107,37 +107,50 @@
     });
   });
 
-  // Startszene: Tiefe beim Scrollen und mit dem Zeiger
+  // Startszene: Tiefe mit dem Zeiger. Das Scrollen macht style.css, nur ältere Browser brauchen hier Hilfe
   const hero = document.querySelector('.hero');
+  const canHover = window.matchMedia('(hover: hover)').matches;
   if (hero && !reduced.matches) {
-    let tx = 0, x = 0, frame = 0;
-    const draw = () => {
-      frame = 0;
-      x += (tx - x) * 0.08;
-      hero.style.setProperty('--x', x.toFixed(3));
-      hero.style.setProperty('--s', Math.min(1, window.scrollY / hero.offsetHeight).toFixed(3));
-      if (Math.abs(tx - x) > 0.004) ask();
-    };
-    const ask = () => { frame ||= requestAnimationFrame(draw); };
-    window.addEventListener('scroll', () => { if (window.scrollY <= hero.offsetHeight * 1.1) ask(); }, { passive: true });
-    if (window.matchMedia('(hover: hover)').matches) {
-      hero.addEventListener('pointermove', (ev) => { if (!calm()) { tx = (ev.clientX / window.innerWidth) * 2 - 1; ask(); } });
+    if (canHover) {
+      const layers = [...hero.querySelectorAll('[data-x]')].map((el) => [el, Number(el.dataset.x) * 16]);
+      let target = 0, x = 0, frame = 0;
+      const draw = () => {
+        x += (target - x) * 0.08;
+        for (const [el, depth] of layers) el.style.transform = `translate3d(${(x * depth).toFixed(2)}px,0,0)`;
+        frame = Math.abs(target - x) > 0.004 ? requestAnimationFrame(draw) : 0;
+      };
+      hero.addEventListener('pointermove', (ev) => {
+        if (calm()) return;
+        target = (ev.clientX / window.innerWidth) * 2 - 1;
+        frame ||= requestAnimationFrame(draw);
+      }, { passive: true });
     }
-    draw();
+    if (!CSS.supports('animation-timeline: scroll()')) {
+      let frame = 0;
+      const height = hero.offsetHeight;
+      window.addEventListener('scroll', () => {
+        if (window.scrollY > height * 1.1) return;
+        frame ||= requestAnimationFrame(() => { frame = 0; hero.style.setProperty('--s', Math.min(1, window.scrollY / height).toFixed(3)); });
+      }, { passive: true });
+    }
   }
 
-  // Poster neigen sich zum Zeiger
-  if (window.matchMedia('(hover: hover)').matches) {
-    document.querySelectorAll('.poster').forEach((el) => {
-      el.addEventListener('pointermove', (ev) => {
-        if (calm()) return;
-        const r = el.getBoundingClientRect();
-        el.style.setProperty('--tx', ((ev.clientX - r.left) / r.width) * 2 - 1);
-        el.style.setProperty('--ty', ((ev.clientY - r.top) / r.height) * 2 - 1);
-      });
-      el.addEventListener('pointerleave', () => { el.style.removeProperty('--tx'); el.style.removeProperty('--ty'); });
+  document.querySelectorAll('.poster').forEach((el) => {
+    // Nur das angeklickte Motiv wandert auf die nächste Seite, sonst müsste der Browser alle sieben abfotografieren
+    el.addEventListener('click', () => {
+      document.querySelectorAll('.poster .motif').forEach((m) => { m.style.viewTransitionName = el.contains(m) ? 'motif' : 'none'; });
     });
-  }
+    if (!canHover) return;
+    let box = null;
+    el.addEventListener('pointerenter', () => { box = el.getBoundingClientRect(); });
+    el.addEventListener('pointermove', (ev) => {
+      if (calm() || !box) return;
+      const tx = ((ev.clientX - box.left) / box.width) * 2 - 1;
+      const ty = ((ev.clientY - box.top) / box.height) * 2 - 1;
+      el.style.transform = `perspective(60rem) rotateX(${(ty * -5).toFixed(2)}deg) rotateY(${(tx * 5).toFixed(2)}deg)`;
+    }, { passive: true });
+    el.addEventListener('pointerleave', () => { el.style.transform = ''; });
+  });
 
   // Was nicht im Bild ist, muss nicht laufen
   const seen = new IntersectionObserver((list) => list.forEach((en) => en.target.classList.toggle('still', !en.isIntersecting)));
