@@ -119,6 +119,22 @@ mark { background: #ffe58a; color: inherit; }
 .mfa-steps { padding-left: 1.3rem; } .mfa-steps li { margin-bottom: 1rem; } .mfa-steps input { max-width: 220px; margin-top: .5rem; font-size: 1.3rem; letter-spacing: .15em; }
 .codes ul { list-style: none; padding: 1rem; margin: 1rem 0; background: var(--bg); border-radius: 6px; text-align: center; } .codes li { padding: .2rem; font-size: 1.1rem; }
 
+.calbar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: 1rem; } .calbar h2 { margin: 0 auto 0 .5rem; } .calbar input { width: 165px !important; }
+.week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .5rem; align-items: stretch; }
+.day { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: .5rem; min-height: 260px; }
+.day.today { border: 2px solid var(--accent); }
+.day header { display: flex; justify-content: space-between; align-items: start; gap: .25rem; margin-bottom: .5rem; font-size: .85rem; } .day header a { color: inherit; text-decoration: none; overflow-wrap: anywhere; } .day header strong { display: block; }
+.day header .plus { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 6px; background: var(--tint); color: var(--accent-dark); font-size: 1.2rem; font-weight: 700; }
+.slot { display: grid; gap: .1rem; padding: .45rem .5rem; margin-bottom: .4rem; border-radius: 6px; background: var(--tint); color: var(--ink); text-decoration: none; font-size: .85rem; line-height: 1.3; overflow-wrap: anywhere; hyphens: auto; }
+.slot:hover { background: #cfe3e8; } .slot small { font-size: .8rem; } .slot .tag { justify-self: start; background: #fff; }
+.slot.done { background: #eef1f2; color: var(--muted); } .off strong { text-decoration: line-through; } .slot.off { background: #fff; border: 1px dashed var(--line); color: var(--muted); }
+.when { flex: none; min-width: 6.8rem; }
+.tags.left { justify-content: flex-start; margin: .6rem 0 0; }
+.choices { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; } .field label.choice { display: flex; align-items: center; gap: .5rem; min-height: 44px; margin: 0; font-weight: 400; cursor: pointer; } .choice input { width: 20px !important; height: 20px; min-height: 0 !important; margin: 0; }
+.picked { display: flex; align-items: center; gap: .8rem; padding: .5rem .5rem .5rem .8rem; background: var(--tint); border-radius: 6px; } .picked strong { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.pick { display: block; width: 100%; min-height: 48px; padding: .5rem .8rem; border: 1px solid var(--line); border-top: 0; background: #fff; color: inherit; font: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; } .pick:hover, .pick:focus { background: var(--tint); } .pick small { display: block; } .picks { color: var(--muted); } .pick strong { color: var(--ink); }
+@media (hover: hover) and (pointer: fine) { .touch { display: none; } }
+
 /* Handy und Tablet hochkant, außerdem Handy quer */
 @media screen and (max-width: 800px), screen and (max-height: 500px) and (pointer: coarse) {
   :root { --nav: calc(60px + env(safe-area-inset-bottom)); }
@@ -142,6 +158,7 @@ mark { background: #ffe58a; color: inherit; }
   /* Hauptmenü unten, mit dem Daumen erreichbar */
   .side nav { position: fixed; z-index: 5; inset: auto 0 0; display: flex; gap: 0; background: #fff; color: var(--muted); border-top: 1px solid var(--line); padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
   .side nav a { flex: 1 1 auto; min-width: 0; height: 59px; flex-direction: column; justify-content: center; gap: .15rem; padding: 0 2px; border-radius: 0; border-top: 3px solid transparent; font-size: .72rem; line-height: 1.2; white-space: nowrap; }
+  .side nav .to-verwaltung { display: none; } /* am Handy im Kontomenü */
   .side nav a:hover { background: none; }
   .side nav a[aria-current] { background: none; color: var(--accent); border-top-color: var(--accent); }
 
@@ -192,11 +209,17 @@ mark { background: #ffe58a; color: inherit; }
 
   .form { grid-template-columns: minmax(0, 1fr); gap: .9rem; }
   /* iOS zeigt Datumsfelder sonst zu breit und mittig */
-  input[type=date], input[type=month] { -webkit-appearance: none; appearance: none; min-width: 0; text-align: left; }
+  input[type=date], input[type=month], input[type=time] { -webkit-appearance: none; appearance: none; min-width: 0; text-align: left; }
   input::-webkit-date-and-time-value { text-align: left; }
   .buttons .btn { flex: 1; }
   /* Speichern bleibt auch in langen Formularen sichtbar */
   .save { position: sticky; bottom: var(--nav); z-index: 2; margin: 0 -1rem -1rem; padding: .7rem 1rem; background: #fff; border-top: 1px solid var(--line); border-radius: 0 0 8px 8px; }
+
+.calbar h2 { order: -1; flex-basis: 100%; margin: 0; } .calbar form { flex: 1; } .calbar input { width: 100% !important; } .calbar .btn { padding-inline: .8rem; }
+  .deskonly { display: none; } .stack { flex-direction: column; } .stack .btn { width: 100%; }
+  .week { grid-template-columns: minmax(0, 1fr); } .day { min-height: 0; padding: .5rem .8rem; } .day.free header { margin: 0; }
+  .day header { align-items: center; font-size: 1rem; } .day header a:first-child { flex: 1; padding: .6rem 0; } .day header strong { display: inline; } .day header .plus { width: 44px; height: 44px; }
+  .slot { font-size: .95rem; padding: .6rem .7rem; } .row .when { flex-basis: 100%; }
 
   /* Protokoll als Liste statt breiter Tabelle */
   .log thead { position: absolute; left: -9999px; }
@@ -220,6 +243,7 @@ mark { background: #ffe58a; color: inherit; }
   body.app { display: block; background: #fff; }
   .side, .btn, .crumbs, .related, .flash, .skip { display: none !important; }
   main { padding: 0; max-width: none; } .card { border-color: #999; break-inside: avoid; }
+  .calbar form, .plus, .empty { display: none !important; } .day { min-height: 0; }
   .noprint { display: none !important; } .legal { border: 0; padding: 0; max-width: none; break-inside: auto; font-size: 10.5pt; line-height: 1.4; } .legal tr, .sign, .legal li { break-inside: avoid; } .legal h2 { break-after: avoid; } .pagebreak { break-after: page; }
   .legal td:empty { height: 2.2rem; }
   @page { margin: 18mm; }

@@ -38,9 +38,18 @@ const php = spawn('php', ['-S', 'localhost:8124', '-t', path.join(root, 'public'
     await add(`typ=eintrag&zu=${new URLSearchParams(auto).get('id')}`, { kind: 'Reparatur', title: 'Bremsscheiben und Beläge vorne erneuert', km: '126000', description: 'Scheiben, Beläge und Verschleißanzeiger ersetzt.', parts: '2x Bremsscheibe\n1x Belagsatz', next_km: '140000' });
     const tipp = await add('typ=tipp', { title: 'Bremsflüssigkeit richtig wechseln', category: 'Bremsen', make: 'Mercedes-Benz', body: 'Reihenfolge beachten. ' + 'X'.repeat(80) });
     const reset = await add('typ=reset', { make: 'Mercedes-Benz', model: 'Sprinter', year_from: '2006', year_to: '2018', kind: 'Ölservice', steps: 'Zündung einschalten\nTaste am Lenkrad halten\nZündung ausschalten' });
-    console.log('ok  Einrichtung und Erfassung per Handy');
+    await p.goto(base + `?p=formular&typ=kunde&id=${kid}`); await fill({ consent_date: '2026-01-05' });
+    for (const w of ['E-Mail', 'Telefon', 'SMS']) await p.tap(`.choice:has-text("${w}")`);
+    await p.tap('.save .primary'); await p.waitForURL(/[?]p=kunde&/);
+    await p.goto(base + '?p=formular&typ=termin');
+    await p.locator('#pick').pressSequentially('sprinter'); await p.tap('.pick >> nth=0');
+    await fill({ title: 'Inspektion mit Bremsflüssigkeitswechsel', kind: 'Service', start: '10:00' });
+    assert.equal(await p.inputValue('[name=until]'), '11:00', 'Ende wandert mit');
+    await p.tap('.save .primary'); await p.waitForURL(/[?]p=termin&/);
+    const termin = '?' + p.url().split('?')[1];
+    console.log('ok  Einrichtung, Erfassung und Termin per Handy');
 
-    const pages = { start: '?p=start', kunden: '?p=kunden', kunde, fahrzeug: auto, formular: `?p=formular&typ=fahrzeug&zu=${kid}`, eintrag: '?p=formular&typ=eintrag&zu=1', resets: '?p=resets', reset, tipps: '?p=tipps', tipp, verwaltung: '?p=verwaltung', loeschen: `?p=loeschen&typ=kunde&id=${kid}`, passwort: '?p=passwort', sicherheit: '?p=sicherheit', rechtliches: '?p=rechtliches', dokument: '?p=dokument&d=vvt' };
+    const pages = { start: '?p=start', termine: '?p=termine', tag: '?p=termine&ansicht=tag', termin, neuertermin: '?p=formular&typ=termin', erinnerungen: '?p=erinnerungen', erinnerung: '?p=erinnerung&id=1', kundeedit: `?p=formular&typ=kunde&id=${kid}`, kunden: '?p=kunden', kunde, fahrzeug: auto, formular: `?p=formular&typ=fahrzeug&zu=${kid}`, eintrag: '?p=formular&typ=eintrag&zu=1', resets: '?p=resets', reset, tipps: '?p=tipps', tipp, verwaltung: '?p=verwaltung', loeschen: `?p=loeschen&typ=kunde&id=${kid}`, passwort: '?p=passwort', sicherheit: '?p=sicherheit', rechtliches: '?p=rechtliches', dokument: '?p=dokument&d=vvt' };
     const state = await phone.storageState();
     await Promise.all([['klein', { width: 320, height: 568 }, true], ['handy', { width: 390, height: 844 }, true], ['quer', { width: 844, height: 390 }, true], ['tablet', { width: 768, height: 1024 }, true], ['desktop', { width: 1280, height: 860 }, false]].map(async ([name, size, touch]) => {
       const ctx = await browser.newContext({ viewport: size, hasTouch: touch, isMobile: touch, deviceScaleFactor: 2, storageState: state, locale: 'de-DE' });
@@ -57,7 +66,7 @@ const php = spawn('php', ['-S', 'localhost:8124', '-t', path.join(root, 'public'
             const r = e.getBoundingClientRect();
             if (!r.width || !r.height || e.closest('thead')) continue;
             if (r.right > W + 1 || r.left < -1) out.push(`ragt heraus: ${e.tagName}.${e.getAttribute('class')} ${(e.textContent || '').trim().slice(0, 30)}`);
-            if (touch && e.matches('.btn, input, select, textarea, .side nav a, .account summary, .row') && r.height < 43) out.push(`zu klein (${Math.round(r.height)}px): ${e.textContent.trim().slice(0, 30)}`);
+            if (touch && e.matches('.btn, .choice, .pick, .plus, input:not([type=checkbox]), select, textarea, .side nav a, .account summary, .row') && r.height < 43) out.push(`zu klein (${Math.round(r.height)}px): ${e.textContent.trim().slice(0, 30)}`);
             if (touch && e.matches('input, select, textarea') && parseFloat(getComputedStyle(e).fontSize) < 16) out.push('Schrift unter 16px, iPhone zoomt hinein');
             if (e.matches('.side nav a span') && r.width > e.parentElement.getBoundingClientRect().width) out.push('Menütext zu breit: ' + e.textContent);
           }
@@ -89,7 +98,7 @@ const php = spawn('php', ['-S', 'localhost:8124', '-t', path.join(root, 'public'
     await p.tap('.account .link');
     await p.waitForURL(/p=anmelden/);
     assert.deepEqual(problems, []);
-    console.log('ok  16 Seiten in 5 Größen, Live-Suche, Kontomenü, Abmelden');
+    console.log('ok  23 Seiten in 5 Größen, Live-Suche, Kontomenü, Abmelden');
   } catch (e) {
     failed = true;
     console.error('FEHLER', e.message, [...new Set(problems)].slice(0, 40));

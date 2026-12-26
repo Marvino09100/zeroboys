@@ -11,15 +11,9 @@ function actions(string $typ, array $r): void
 
 function page_start(): void
 {
-    $limit = date('Y-m', strtotime('first day of next month'));
-    $soon = date('Y-m-d', strtotime('+30 days'));
-    // Je Fahrzeug zählt nur der neueste Eintrag mit Service-Angabe.
-    $due = rows("SELECT v.*, c.first_name, c.last_name, c.company, n.next_date, n.next_km
-        FROM vehicles v JOIN customers c ON c.id = v.customer_id
-        LEFT JOIN history n ON n.id = (SELECT id FROM history WHERE vehicle_id = v.id AND (next_date <> '' OR next_km IS NOT NULL) ORDER BY date DESC, id DESC LIMIT 1)
-        WHERE (v.hu <> '' AND v.hu <= ?) OR (n.next_date <> '' AND n.next_date <= ?) OR (n.next_km IS NOT NULL AND v.km >= n.next_km)
-        ORDER BY MIN(CASE WHEN v.hu <> '' THEN v.hu ELSE '9999' END, CASE WHEN n.next_date <> '' THEN n.next_date ELSE '9999' END) LIMIT 50", [$limit, $soon]);
-    render('Start', function () use ($due, $limit, $soon) { ?>
+    $due = due_vehicles(50);
+    $today = rows(APPOINTMENT_SQL . " WHERE a.date = ? AND a.status <> 'Abgesagt' ORDER BY a.start, a.id", [date('Y-m-d')]);
+    render('Start', function () use ($due, $today) { ?>
         <h1>Guten Tag, <?= h(current_user()['name']) ?></h1>
         <form class="search big" method="get" action="" role="search">
             <input type="hidden" name="p" value="kunden">
@@ -40,7 +34,9 @@ function page_start(): void
                 </section>
             <?php endforeach ?>
         </div>
-        <h2>Demnächst fällig</h2>
+        <div class="head"><h2>Termine heute</h2><a class="btn" href="<?= h(url('termine')) ?>">Kalender</a><a class="btn primary" href="<?= h(url('formular', ['typ' => 'termin'])) ?>">+ Neuer Termin</a></div>
+        <?php $today ? appointment_list($today, false) : print('<p class="empty">Heute sind keine Termine eingetragen.</p>') ?>
+        <div class="head"><h2>Demnächst fällig</h2><?php if ($due): ?><a class="btn" href="<?= h(url('erinnerungen')) ?>">Kunden erinnern</a><?php endif ?></div>
         <?php if (!$due): ?>
             <p class="empty">Keine HU und kein Service in den nächsten Wochen fällig.</p>
         <?php else: ?>
@@ -50,9 +46,7 @@ function page_start(): void
                         <span class="grow"><strong><?= h("{$v['make']} {$v['model']}") ?></strong><br><small><?= h(customer_name($v)) ?></small></span>
                         <?= plate($v['plate']) ?>
                         <span class="tags">
-                            <?php if ($v['hu'] !== '' && $v['hu'] <= $limit): ?><span class="tag <?= $v['hu'] < date('Y-m') ? 'late' : 'soon' ?>">HU <?= h(de_date($v['hu'])) ?></span><?php endif ?>
-                            <?php if ($v['next_date'] && $v['next_date'] <= $soon): ?><span class="tag <?= $v['next_date'] < date('Y-m-d') ? 'late' : 'soon' ?>">Service <?= h(de_date($v['next_date'])) ?></span><?php endif ?>
-                            <?php if ($v['next_km'] !== null && $v['km'] !== null && $v['km'] >= $v['next_km']): ?><span class="tag late">Service bei <?= h(de_km($v['next_km'])) ?></span><?php endif ?>
+                            <?php due_tags($v) ?>
                         </span>
                     </a>
                 <?php endforeach ?>
@@ -63,9 +57,9 @@ function page_start(): void
 
 /* ---------- Kunden ---------- */
 
-function page_kunden(): void
+/** Suchbedingung für Kunden c einschließlich ihrer Fahrzeuge. Gibt [SQL, Parameter] zurück. */
+function customer_search(string $q): array
 {
-    $q = mb_substr(get('q'), 0, 200);
     $cust = "c.first_name || ' ' || c.last_name || ' ' || c.company || ' ' || c.street || ' ' || c.zip || ' ' || c.city || ' ' || c.email || ' ' || c.phone || ' ' || c.mobile || ' K' || c.id";
     $veh = "v.make || ' ' || v.model || ' ' || v.plate || ' ' || v.vin";
     [$where, $par] = search_where("$cust || ' ' || COALESCE((SELECT group_concat($veh, ' ') FROM vehicles v WHERE v.customer_id = c.id), '')", $q);
@@ -76,6 +70,13 @@ function page_kunden(): void
             OR compact(c.phone) LIKE ? OR compact(c.mobile) LIKE ?";
         array_push($par, "%$c%", "%$c%", "%$c%", "%$c%");
     }
+    return ["($where)", $par];
+}
+
+function page_kunden(): void
+{
+    $q = mb_substr(get('q'), 0, 200);
+    [$where, $par] = customer_search($q);
     $total = (int) val("SELECT COUNT(*) FROM customers c WHERE $where", $par);
     $list = rows("SELECT c.* FROM customers c WHERE $where
         ORDER BY fold(CASE WHEN c.last_name <> '' THEN c.last_name ELSE c.company END), fold(c.first_name), c.id
@@ -166,6 +167,8 @@ function page_kunde(): void
                 'Erinnerungen' => $c['consent_date'] !== '' ? 'erlaubt per ' . h($c['consent_ways']) . ' seit ' . h(de_date($c['consent_date'])) : 'keine Einwilligung',
             ]); ?>
         </section>
+        <div class="head"><h2>Termine</h2><a class="btn" href="<?= h(url('formular', ['typ' => 'termin', 'kunde' => $c['id']])) ?>">+ Neuer Termin</a></div>
+        <?php ($up = upcoming('customer_id', (int) $c['id'])) ? appointment_list($up, true) : print('<p class="empty">Kein Termin geplant.</p>') ?>
         <div class="head"><h2>Fahrzeuge</h2><a class="btn primary" href="<?= h(url('formular', ['typ' => 'fahrzeug', 'zu' => $c['id']])) ?>">+ Neues Auto</a></div>
         <?php if (!$cars): ?><p class="empty">Noch kein Fahrzeug erfasst. Legen Sie mit „Neues Auto“ das erste an.</p>
         <?php else: ?><div class="card list">
@@ -212,6 +215,8 @@ function page_fahrzeug(): void
                 <?php if ($nr): ?><a href="<?= h(url('resets', ['q' => $v['make']])) ?>">Service-Reset (<?= $nr ?>)</a><?php endif ?>
                 <?php if ($nt): ?><a href="<?= h(url('tipps', ['q' => $v['make']])) ?>">Tipps & Tricks (<?= $nt ?>)</a><?php endif ?></p><?php endif ?>
         </section>
+        <div class="head"><h2>Termine</h2><a class="btn" href="<?= h(url('formular', ['typ' => 'termin', 'fahrzeug' => $v['id']])) ?>">+ Neuer Termin</a></div>
+        <?php ($up = upcoming('vehicle_id', (int) $v['id'])) ? appointment_list($up, true) : print('<p class="empty">Kein Termin geplant.</p>') ?>
         <div class="head"><h2>Service- und Reparaturhistorie</h2><a class="btn primary" href="<?= h(url('formular', ['typ' => 'eintrag', 'zu' => $v['id']])) ?>">+ Service / Reparatur eintragen</a></div>
         <?php if (!$hist): ?><p class="empty">Noch keine Einträge für dieses Fahrzeug.</p><?php endif;
         history_list($hist, false);
@@ -311,6 +316,16 @@ function field(string $name, array $f, string $value, ?string $error): void
     echo '<div class="field' . ($type === 'textarea' || !empty($o['wide']) ? ' wide' : '') . '"><label for="f-' . $name . '">' . h($label) . (!empty($o['required']) ? ' <span class="req" aria-hidden="true">*</span>' : '') . '</label>';
     if ($type === 'textarea') {
         echo "<textarea $attr maxlength=\"$max\" rows=\"" . ($o['rows'] ?? 4) . '">' . "\n" . h($value) . '</textarea>';
+    } elseif ($type === 'checks') {
+        $on = contact_ways($value);
+        echo '<div class="choices" role="group" aria-label="' . h($label) . '">';
+        foreach ($o['options'] as $i => $opt) {
+            echo '<label class="choice"><input type="checkbox" name="' . $name . '[]" value="' . h($opt) . '"' . ($i === 0 ? ' id="f-' . $name . '"' : '') . ($error && $i === 0 ? ' aria-invalid="true"' : '') . (in_array($opt, $on, true) ? ' checked' : '') . '> ' . h($opt) . '</label>';
+        }
+        echo '</div>';
+        if ($value !== '' && !$on) {
+            echo '<p class="hint">Bisher eingetragen: „' . h($value) . '“. Bitte neu ankreuzen.</p>';
+        }
     } elseif ($type === 'select') {
         echo "<select $attr>";
         if (!in_array('', $o['options'], true)) {
@@ -347,6 +362,8 @@ function page_formular(): void
     if ($e['parent']) {
         $parent = find_or_404($e['parent'][1], $rec ? (int) $rec[$e['parent'][0]] : get_id('zu'));
     }
+    // Termin, der mit diesem Historieneintrag erledigt ist
+    $visit = $typ === 'eintrag' && !$id ? row("SELECT * FROM appointments WHERE id = ? AND vehicle_id = ? AND status = 'Geplant'", [get_id('termin'), $parent['id']]) : null;
     $data = $err = [];
     $dup = null;
     $conflict = false;
@@ -360,7 +377,14 @@ function page_formular(): void
         if (!$err && !$dup) {
             $saved = save_entity($typ, $data, $id, $parent ? (int) $parent['id'] : null, $version);
             if ($saved !== null) {
+                if ($visit) {
+                    q("UPDATE appointments SET status = 'Erledigt', version = version + 1, updated_at = ?, updated_by = ? WHERE id = ?", [now(), current_user()['id'], $visit['id']]);
+                    audit('Termin: Erledigt', 'termin', (int) $visit['id']);
+                }
                 flash('Gespeichert.');
+                if ($typ === 'eintrag' && $data['kind'] === 'HU/AU' && $parent['hu'] <= date('Y-m', strtotime(substr($data['date'], 0, 7) . '-01 +2 months'))) {
+                    flash('Bitte tragen Sie jetzt beim Fahrzeug die nächste HU ein, sonst bleibt die Erinnerung bestehen.', 'warn');
+                }
                 redirect($e['page'] ? url($e['page'], ['id' => $saved]) : url($e['parent'][1], ['id' => $parent['id']]));
             }
             $conflict = true;
@@ -372,33 +396,60 @@ function page_formular(): void
         }
         if (!$id && $typ === 'eintrag') {
             $data['date'] = date('Y-m-d');
+            if ($visit) {
+                $data = array_merge($data, array_intersect_key($visit, ['kind' => 1, 'title' => 1]));
+            }
+        }
+        if ($typ === 'termin') {
+            $data = $rec ? $data + ['customer_id' => $rec['customer_id'], 'vehicle_id' => $rec['vehicle_id']] : new_appointment($data);
         }
     }
     $title = $id ? $e['edit'] : $e['new'];
     $back = match (true) {
+        $visit !== null => url('termin', ['id' => $visit['id']]),
+        $typ === 'termin' && !$id && get_id('fahrzeug') > 0 => url('fahrzeug', ['id' => get_id('fahrzeug')]),
+        $typ === 'termin' && !$id && get_id('kunde') > 0 => url('kunde', ['id' => get_id('kunde')]),
         $id && $e['page'] => url($e['page'], ['id' => $id]),
         $parent !== null => url($e['parent'][1], ['id' => $parent['id']]),
-        default => url(['kunde' => 'kunden', 'tipp' => 'tipps', 'reset' => 'resets'][$typ]),
+        default => url(['kunde' => 'kunden', 'tipp' => 'tipps', 'reset' => 'resets', 'termin' => 'termine'][$typ]),
     };
-    render($title, function () use ($typ, $e, $id, $parent, $data, $err, $dup, $conflict, $version, $title, $back) { ?>
+    render($title, function () use ($typ, $e, $id, $parent, $data, $err, $dup, $conflict, $version, $title, $back, $visit) { ?>
         <h1><?= h($title) ?></h1>
         <?php if ($parent): ?><p class="context">für <strong><?= h($typ === 'fahrzeug' ? customer_name($parent) : "{$parent['make']} {$parent['model']}") ?></strong> <?= $typ === 'eintrag' ? plate($parent['plate']) : '' ?></p><?php endif ?>
         <?php if ($err): ?><p class="flash bad" role="alert">Bitte prüfen Sie die markierten Felder.</p><?php endif ?>
         <?php if ($conflict): ?><p class="flash bad" role="alert">Jemand hat diesen Eintrag inzwischen geändert. Ihre Eingaben wurden nicht gespeichert, damit nichts überschrieben wird.
             <a href="<?= h(url('formular', ['typ' => $typ, 'id' => $id])) ?>" target="_blank" rel="noopener">Aktuellen Stand in neuem Fenster öffnen</a></p><?php endif ?>
-        <form class="card form" method="post" action="<?= h(url('formular', array_filter(['typ' => $typ, 'id' => $id, 'zu' => $parent && !$id ? $parent['id'] : null]))) ?>" data-guard novalidate<?= $err || $dup || $conflict ? ' data-dirty' : '' ?>>
+        <form class="card form" method="post" action="<?= h(url('formular', array_filter(['typ' => $typ, 'id' => $id, 'zu' => $parent && !$id ? $parent['id'] : null, 'termin' => $visit['id'] ?? null, 'kunde' => $typ === 'termin' ? get_id('kunde') : 0, 'fahrzeug' => $typ === 'termin' ? get_id('fahrzeug') : 0]))) ?>" data-guard novalidate<?= $err || $dup || $conflict ? ' data-dirty' : '' ?>>
             <?= csrf_field() ?><input type="hidden" name="version" value="<?= $version ?>">
             <?php if ($dup): ?>
                 <div class="flash warn wide" role="alert"><?= h($dup['text']) ?> <a href="<?= h($dup['url']) ?>" target="_blank" rel="noopener">Ansehen</a><br>
                     <button class="btn" name="trotzdem" value="1">Trotzdem neu anlegen</button></div>
             <?php endif ?>
-            <?php foreach ($e['fields'] as $name => $f) {
+            <?php if ($typ === 'termin') {
+                customer_picker($data);
+            }
+            foreach ($e['fields'] as $name => $f) {
                 field($name, $f, $data[$name], $err[$name] ?? null);
             } ?>
             <datalist id="hersteller"><?php foreach (MAKES as $m): ?><option value="<?= h($m) ?>"></option><?php endforeach ?></datalist>
             <div class="buttons wide save"><button class="btn primary">Speichern</button><a class="btn" href="<?= h($back) ?>" data-discard>Abbrechen</a></div>
         </form>
-    <?php }, ['tipp' => 'tipps', 'reset' => 'resets'][$typ] ?? 'kunden');
+    <?php }, ['tipp' => 'tipps', 'reset' => 'resets', 'termin' => 'termine'][$typ] ?? 'kunden');
+}
+
+/** Vorbelegung für einen neuen Termin aus Kalender, Kunde, Fahrzeug oder Erinnerung. */
+function new_appointment(array $data): array
+{
+    $v = get_id('fahrzeug') ? find_or_404('fahrzeug', get_id('fahrzeug')) : null;
+    $data = array_merge($data, ['date' => valid_date(get('d')) ? get('d') : date('Y-m-d'), 'start' => '08:00', 'until' => '09:00', 'status' => 'Geplant',
+        'vehicle_id' => $v['id'] ?? null, 'customer_id' => $v['customer_id'] ?? (get_id('kunde') ? find_or_404('kunde', get_id('kunde'))['id'] : null)]);
+    if ($v && get('faellig') === '1' && ($due = due_vehicles(1, (int) $v['id']))) {
+        $hu = array_filter($due[0]['due'], fn ($d) => str_starts_with($d['key'], 'hu'));
+        $service = count($due[0]['due']) > count($hu);
+        $data['title'] = implode(' und ', array_filter([$hu ? 'Hauptuntersuchung' : '', $service ? 'Service' : '']));
+        $data['kind'] = $hu ? 'HU/AU' : 'Service';
+    }
+    return $data;
 }
 
 function page_loeschen(): void
@@ -421,10 +472,10 @@ function page_loeschen(): void
         });
         q('PRAGMA wal_checkpoint(TRUNCATE)')->fetchAll(); // Gelöschte Daten auch aus dem Schreibprotokoll entfernen
         flash("„{$name}“ wurde gelöscht.");
-        redirect($e['parent'] ? url($e['parent'][1], ['id' => $r[$e['parent'][0]]]) : url(['kunde' => 'kunden', 'tipp' => 'tipps', 'reset' => 'resets'][$typ]));
+        redirect($e['parent'] ? url($e['parent'][1], ['id' => $r[$e['parent'][0]]]) : url(['kunde' => 'kunden', 'tipp' => 'tipps', 'reset' => 'resets', 'termin' => 'termine'][$typ]));
     }
     $also = match ($typ) {
-        'kunde' => sprintf('Dabei werden auch %d Fahrzeug(e) und %d Historieneinträge gelöscht.', val('SELECT COUNT(*) FROM vehicles WHERE customer_id = ?', [$id]), val('SELECT COUNT(*) FROM history h JOIN vehicles v ON v.id = h.vehicle_id WHERE v.customer_id = ?', [$id])),
+        'kunde' => sprintf('Dabei werden auch %d Fahrzeug(e) und %d Historieneinträge sowie %d Termin(e) gelöscht.', val('SELECT COUNT(*) FROM vehicles WHERE customer_id = ?', [$id]), val('SELECT COUNT(*) FROM history h JOIN vehicles v ON v.id = h.vehicle_id WHERE v.customer_id = ?', [$id]), val('SELECT COUNT(*) FROM appointments WHERE customer_id = ?', [$id])),
         'fahrzeug' => sprintf('Dabei werden auch %d Historieneinträge gelöscht.', val('SELECT COUNT(*) FROM history WHERE vehicle_id = ?', [$id])),
         default => '',
     };
@@ -436,6 +487,7 @@ function page_loeschen(): void
                 <p>Prüfen Sie vorher, ob Aufbewahrungsfristen gelten (z. B. für Rechnungen). In den automatischen Backups sind die Daten noch höchstens 30 Tage enthalten.</p>
                 <p><a href="<?= h(url('datenauskunft', ['id' => $id])) ?>">Vorher alle Daten des Kunden als Datei sichern</a></p>
             <?php endif ?>
+            <?php if ($typ === 'termin'): ?><p>Hat der Kunde abgesagt? Dann genügt „Termin absagen“, der Termin bleibt nachvollziehbar.</p><?php endif ?>
             <form method="post" action="<?= h(url('loeschen', ['typ' => $typ, 'id' => $id])) ?>" class="buttons"><?= csrf_field() ?>
                 <button class="btn danger solid">Endgültig löschen</button><a class="btn" href="<?= h($back) ?>">Abbrechen</a></form>
         </div>
@@ -456,8 +508,10 @@ function page_datenauskunft(): void
     };
     $out = ['Kundennummer' => 'K' . $c['id']] + $label('kunde', $c) + ['Fahrzeuge' => []];
     foreach (rows('SELECT * FROM vehicles WHERE customer_id = ? ORDER BY id', [$c['id']]) as $v) {
-        $out['Fahrzeuge'][] = $label('fahrzeug', $v) + ['Historie' => array_map(fn ($e) => $label('eintrag', $e), rows('SELECT * FROM history WHERE vehicle_id = ? ORDER BY date, id', [$v['id']]))];
+        $out['Fahrzeuge'][] = $label('fahrzeug', $v) + ['Historie' => array_map(fn ($e) => $label('eintrag', $e), rows('SELECT * FROM history WHERE vehicle_id = ? ORDER BY date, id', [$v['id']])),
+            'Erinnerungen' => array_map(fn ($r) => ['Am' => $r['at'], 'Per' => $r['way'], 'Fälligkeit' => $r['due']], rows('SELECT * FROM reminders WHERE vehicle_id = ? ORDER BY at', [$v['id']]))];
     }
+    $out['Termine'] = array_map(fn ($a) => $label('termin', $a), rows('SELECT * FROM appointments WHERE customer_id = ? ORDER BY date, start', [$c['id']]));
     audit('Datenauskunft', 'kunde', (int) $c['id']);
     header('Content-Type: application/json; charset=utf-8');
     header('Content-Disposition: attachment; filename="datenauskunft-K' . $c['id'] . '.json"');

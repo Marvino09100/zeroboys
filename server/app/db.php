@@ -118,6 +118,20 @@ function migrate(PDO $p): void
         CREATE TABLE recovery_codes (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, hash TEXT NOT NULL);
         CREATE INDEX recovery_user ON recovery_codes(user_id);
         ",
+        4 => "
+        CREATE TABLE appointments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT NOT NULL, start TEXT NOT NULL, until TEXT NOT NULL,
+            title TEXT NOT NULL, kind TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'Geplant',
+            customer_id INTEGER REFERENCES customers(id) ON DELETE CASCADE, vehicle_id INTEGER REFERENCES vehicles(id) ON DELETE SET NULL,
+            guest TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '', $meta);
+        CREATE INDEX appointments_date ON appointments(date, start);
+        CREATE INDEX appointments_customer ON appointments(customer_id);
+        CREATE INDEX appointments_vehicle ON appointments(vehicle_id);
+        CREATE TABLE reminders (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, vehicle_id INTEGER NOT NULL REFERENCES vehicles(id) ON DELETE CASCADE,
+            due TEXT NOT NULL, way TEXT NOT NULL, at TEXT NOT NULL, user_id INTEGER REFERENCES users(id));
+        CREATE INDEX reminders_vehicle ON reminders(vehicle_id);
+        ",
     ];
     if ((int) $p->query('PRAGMA user_version')->fetchColumn() >= max(array_keys($steps))) {
         return;
@@ -215,6 +229,8 @@ function cleanup(): void
 {
     q("DELETE FROM audit WHERE at < ? AND (action NOT IN ('Gelöscht', 'Datenauskunft') OR at < ?)",
         [date('Y-m-d H:i:s', strtotime('-12 months')), date('Y-m-d H:i:s', strtotime('-3 years'))]);
+    // Termine von Personen, die nie als Kunde erfasst wurden
+    q('DELETE FROM appointments WHERE customer_id IS NULL AND date < ?', [date('Y-m-d', strtotime('-12 months'))]);
 }
 
 /** Ein Backup pro Tag, ältere als 30 Tage werden entfernt. Gibt den Dateinamen zurück. */

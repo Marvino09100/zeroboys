@@ -178,6 +178,7 @@ function icon(string $name): string
 {
     $d = [
         'start' => 'M3 11l9-8 9 8M5 9.5V21h5v-6h4v6h5V9.5',
+        'termine' => 'M4 6h16v15H4zM4 10.5h16M8.5 3v5M15.5 3v5M8 14.5h3M13 14.5h3M8 18h3',
         'kunden' => 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4.5 3.5-6.5 8-6.5s8 2 8 6.5',
         'resets' => 'M20 11a8 8 0 1 0-2.3 6.5M20 4v7h-7',
         'tipps' => 'M9 18h6M10 21.5h4M12 2.5a6.5 6.5 0 0 0-3.8 11.8c.6.5.8 1 .8 1.7h6c0-.7.2-1.2.8-1.7A6.5 6.5 0 0 0 12 2.5z',
@@ -199,7 +200,7 @@ function render(string $title, callable $body, string $active = ''): void
         $u = null; // Bis Passwort und zweiter Faktor stehen, keine Navigation
     }
     $shop = setting('shop', 'Werkstatt');
-    $nav = ['start' => 'Start', 'kunden' => 'Kunden', 'resets' => 'Service-Reset', 'tipps' => 'Tipps & Tricks'];
+    $nav = ['start' => 'Start', 'termine' => 'Termine', 'kunden' => 'Kunden', 'resets' => 'Service-Reset', 'tipps' => 'Tipps & Tricks'];
     if (is_admin()) {
         $nav['verwaltung'] = 'Verwaltung';
     }
@@ -226,7 +227,7 @@ function render(string $title, callable $body, string $active = ''): void
         <a class="brand" href="<?= h(url('start')) ?>"><img src="assets/icon.png" alt="" width="36" height="36"><span><?= h($shop) ?></span></a>
         <nav aria-label="Hauptmenü">
             <?php foreach ($nav as $p => $label): ?>
-                <a href="<?= h(url($p)) ?>"<?= $p === $active ? ' aria-current="page"' : '' ?>><?= icon($p) ?><span><?= h($label) ?></span></a>
+                <a class="to-<?= $p ?>" href="<?= h(url($p)) ?>"<?= $p === $active ? ' aria-current="page"' : '' ?>><?= icon($p) ?><span><?= h($label) ?></span></a>
             <?php endforeach ?>
         </nav>
         <div class="user">
@@ -237,6 +238,7 @@ function render(string $title, callable $body, string $active = ''): void
             <summary aria-label="Konto"><?= icon('konto') ?></summary>
             <div>
                 <strong><?= h($u['name']) ?></strong>
+                <?php if (is_admin()): ?><a href="<?= h(url('verwaltung')) ?>">Verwaltung</a><?php endif ?>
                 <a href="<?= h(url('rechtliches')) ?>">Rechtliche Dokumente</a>
                 <a href="<?= h(url('sicherheit')) ?>">Anmeldung & Sicherheit</a>
                 <a href="<?= h(url('passwort')) ?>">Passwort ändern</a>

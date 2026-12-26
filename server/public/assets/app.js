@@ -48,6 +48,66 @@ document.querySelector('[aria-invalid]')?.focus();
 // Suchfeld nur am PC vorwählen. Am Handy würde sonst sofort die Tastatur aufgehen.
 if (matchMedia('(pointer: fine)').matches) document.querySelector('[data-focus]')?.focus();
 
+// Kalender: Datum springt sofort. Im Termin wandert das Ende mit dem Beginn mit.
+document.querySelector('[data-jump]')?.addEventListener('change', (e) => { if (e.target.value) e.target.form.submit(); });
+const from = document.querySelector('#f-start'), until = document.querySelector('#f-until');
+if (from && until) {
+  const min = (v) => v.split(':').reduce((h, m) => h * 60 + +m, 0);
+  let length = Math.max(15, min(until.value || '09:00') - min(from.value || '08:00'));
+  until.addEventListener('change', () => { if (until.value > from.value) length = min(until.value) - min(from.value); });
+  from.addEventListener('change', () => {
+    if (!from.value) return;
+    const t = Math.min(min(from.value) + length, 1439);
+    until.value = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+  });
+}
+
+// Text der Erinnerung kopieren
+document.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', () => {
+  document.querySelector(b.dataset.copy).select();
+  b.textContent = document.execCommand('copy') ? 'Kopiert' : 'Bitte von Hand kopieren';
+}));
+
+// Kunde und Fahrzeug im Terminformular auswählen
+document.querySelectorAll('[data-pick]').forEach((box) => {
+  const [customer, vehicle] = box.querySelectorAll('[type=hidden]');
+  const input = box.querySelector('#pick'), picked = box.querySelector('.picked'), list = box.querySelector('.picks');
+  const guest = document.querySelector('#f-guest').closest('.field');
+  let timer, request;
+  const choose = (c, v, text) => {
+    request?.abort(); clearTimeout(timer);
+    customer.value = c; vehicle.value = v;
+    picked.firstElementChild.textContent = text;
+    picked.hidden = !c; input.hidden = guest.hidden = !!c;
+    input.value = ''; list.replaceChildren(); dirty = true;
+  };
+  guest.hidden = !!customer.value;
+  picked.lastElementChild.addEventListener('click', () => { choose('', '', ''); input.focus(); });
+  const run = async () => {
+    request?.abort();
+    request = new AbortController();
+    if (input.value.trim().length < 2) { list.replaceChildren(); return; }
+    try {
+      const res = await fetch('?' + new URLSearchParams({ p: 'kundenwahl', q: input.value }), { signal: request.signal });
+      const hits = await res.json();
+      list.replaceChildren(...hits.map((x) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'pick';
+        const name = document.createElement('strong'), car = document.createElement('small');
+        name.textContent = x.name; car.textContent = x.car;
+        b.append(name, car);
+        b.addEventListener('click', () => choose(x.c, x.v, x.v ? `${x.name} · ${x.car}` : x.name));
+        return b;
+      }));
+      if (!hits.length) list.textContent = 'Kein Kunde gefunden. Tragen Sie unten Name und Telefon ein.';
+    } catch (e) {
+      if (e.name !== 'AbortError') list.textContent = 'Suche nicht möglich. Bitte laden Sie die Seite neu.';
+    }
+  };
+  input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 250); });
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); list.querySelector('button')?.click(); } });
+});
+
 // Kontomenü beim Tippen daneben schließen.
 const account = document.querySelector('.account');
 document.addEventListener('click', (e) => { if (account?.open && !account.contains(e.target)) account.open = false; });

@@ -29,7 +29,7 @@ function entity(string $typ): array
                 'notes' => ['Notizen', 'textarea', 5000, ['hint' => 'Nur Sachliches zu Auftrag und Fahrzeug, der Kunde kann Auskunft verlangen']],
                 'privacy_date' => ['Datenschutzhinweise erhalten am', 'date', 10, ['hint' => 'Bei der Erfassung aushändigen oder zusenden']],
                 'consent_date' => ['Einwilligung in Erinnerungen vom', 'date', 10, ['hint' => 'Nur mit unterschriebener Einwilligung. Bei Widerruf leeren.']],
-                'consent_ways' => ['Erlaubte Kontaktwege für Erinnerungen', 'text', 60, ['ph' => 'z. B. E-Mail, Telefon']],
+                'consent_ways' => ['Erlaubte Kontaktwege für Erinnerungen', 'checks', 60, ['options' => CONTACT_WAYS]],
             ],
         ],
         'fahrzeug' => [
@@ -60,6 +60,19 @@ function entity(string $typ): array
                 'parts' => ['Verbaute Teile / Material', 'textarea', 5000],
                 'next_date' => ['Nächster Service am', 'date', 10],
                 'next_km' => ['Nächster Service bei km', 'number', 7],
+            ],
+        ],
+        'termin' => [
+            'table' => 'appointments', 'new' => 'Neuer Termin', 'edit' => 'Termin bearbeiten', 'parent' => null, 'page' => 'termin',
+            'fields' => [
+                'guest' => ['Oder Name und Telefon', 'text', 120, ['wide' => true, 'hint' => 'Nur wenn die Person noch nicht als Kunde erfasst ist. Solche Termine werden nach 12 Monaten automatisch gelöscht.']],
+                'title' => ['Was ist zu tun?', 'text', 150, ['required' => true, 'ph' => 'z. B. Inspektion, Bremsen prüfen']],
+                'kind' => ['Art', 'select', 20, ['required' => true, 'options' => ['Service', 'Reparatur', 'HU/AU', 'Reifen', 'Diagnose', 'Sonstiges']]],
+                'date' => ['Datum', 'date', 10, ['required' => true]],
+                'status' => ['Status', 'select', 20, ['required' => true, 'options' => ['Geplant', 'Erledigt', 'Abgesagt']]],
+                'start' => ['Von', 'time', 5, ['required' => true]],
+                'until' => ['Bis', 'time', 5, ['required' => true]],
+                'notes' => ['Notizen', 'textarea', 5000],
             ],
         ],
         'tipp' => [
@@ -103,6 +116,12 @@ function read_fields(array $fields): array
         [$label, $type, $max] = $f;
         $o = $f[3] ?? [];
         $v = str_replace("\r\n", "\n", post($name));
+        if ($type === 'checks') {
+            $v = implode(', ', array_intersect($o['options'], array_filter((array) ($_POST[$name] ?? []), 'is_string')));
+        }
+        if ($type === 'time' && preg_match('/^(\d{1,2})[:.](\d{2})$/', $v, $m)) {
+            $v = sprintf('%02d:%s', $m[1], $m[2]);
+        }
         if ($type !== 'textarea') {
             $v = preg_replace('/\s+/u', ' ', $v);
         }
@@ -130,6 +149,8 @@ function read_fields(array $fields): array
             $err[$name] = 'Bitte eine ganze Zahl eingeben.';
         } elseif ($type === 'date' && !valid_date($v)) {
             $err[$name] = 'Bitte ein gültiges Datum eingeben.';
+        } elseif ($type === 'time' && !preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $v)) {
+            $err[$name] = 'Bitte eine Uhrzeit eingeben, z. B. 08:30.';
         } elseif ($type === 'month' && !valid_date("$v-01")) {
             $err[$name] = 'Bitte Monat und Jahr eingeben, z. B. 03/2027.';
         } elseif ($type === 'vin' && !preg_match('/^[A-Z0-9]{5,17}$/', $v)) {
@@ -151,6 +172,20 @@ function read_form(string $typ): array
     }
     if ($typ === 'kunde' && $data['last_name'] === '' && $data['company'] === '') {
         $err['last_name'] = 'Bitte Nachname oder Firma eingeben.';
+    }
+    if ($typ === 'termin') {
+        $v = post('vehicle_id') !== '' ? row('SELECT id, customer_id FROM vehicles WHERE id = ?', [(int) post('vehicle_id')]) : null;
+        $data['vehicle_id'] = $v ? (int) $v['id'] : null;
+        $data['customer_id'] = $v ? (int) $v['customer_id'] : (val('SELECT id FROM customers WHERE id = ?', [(int) post('customer_id')]) ?: null);
+        if ($data['customer_id']) {
+            $data['guest'] = '';
+            unset($err['guest']);
+        } elseif ($data['guest'] === '') {
+            $err['guest'] = 'Bitte oben einen Kunden auswählen oder hier einen Namen eintragen.';
+        }
+        if (!isset($err['start']) && !isset($err['until']) && $data['until'] <= $data['start']) {
+            $err['until'] = 'Das Ende muss nach dem Beginn liegen.';
+        }
     }
     if ($typ === 'reset') {
         foreach (['year_from', 'year_to'] as $y) {
@@ -181,6 +216,10 @@ function find_duplicate(string $typ, array $d): ?array
         $r = row("SELECT v.*, c.first_name, c.last_name, c.company FROM vehicles v JOIN customers c ON c.id = v.customer_id
             WHERE (? <> '' AND compact(v.plate) = compact(?)) OR (? <> '' AND v.vin = ?) LIMIT 1", [$d['plate'], $d['plate'], $d['vin'], $d['vin']]);
         return $r ? ['text' => "Kennzeichen oder FIN ist bereits erfasst: {$r['make']} {$r['model']} von " . customer_name($r) . '.', 'url' => url('fahrzeug', ['id' => $r['id']])] : null;
+    }
+    if ($typ === 'termin' && $d['vehicle_id']) {
+        $r = row("SELECT * FROM appointments WHERE vehicle_id = ? AND status = 'Geplant' AND date >= ? ORDER BY date LIMIT 1", [$d['vehicle_id'], date('Y-m-d')]);
+        return $r ? ['text' => "Für dieses Fahrzeug gibt es schon einen Termin am " . de_date($r['date']) . " um {$r['start']} Uhr: {$r['title']}.", 'url' => url('termin', ['id' => $r['id']])] : null;
     }
     return null;
 }

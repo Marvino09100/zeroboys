@@ -163,11 +163,12 @@ function legal_content(string $key): array
                     'Kontaktdaten: Name, Firma, Anschrift, Telefon, E-Mail',
                     'Fahrzeugdaten: Hersteller, Modell, Kennzeichen, Fahrgestellnummer, Schlüsselnummern, Erstzulassung, Motor, Kilometerstand, Termin der Hauptuntersuchung',
                     'Auftragsdaten: Datum, Art und Umfang der Arbeiten, verbaute Teile, empfohlener nächster Service, Notizen zum Auftrag',
+                    'Termine: Datum, Uhrzeit, Anlass und Status, sowie Vermerke, wann und wie wir Sie an HU oder Service erinnert haben',
                 ]],
                 ['p', 'Wir erhalten diese Daten in der Regel von Ihnen oder aus Ihrem Fahrzeug und Fahrzeugschein. Bringt jemand anderes das Fahrzeug oder meldet uns ein Dritter den Auftrag, zum Beispiel Arbeitgeber, Leasinggeber oder Versicherung, erhalten wir sie von dort.'],
                 ['h', '3. Wofür und auf welcher Grundlage'],
                 ['table', ['Zweck', 'Rechtsgrundlage'], [
-                    ['Auftrag annehmen, ausführen und Rückfragen klären, Gewährleistung', 'Vertrag mit Ihnen (Art. 6 Abs. 1 Buchst. b DSGVO)'],
+                    ['Termine planen, Auftrag annehmen, ausführen und Rückfragen klären, Gewährleistung', 'Vertrag mit Ihnen oder dessen Anbahnung (Art. 6 Abs. 1 Buchst. b DSGVO)'],
                     ['Kontakt mit Ansprechpartnern von Firmenkunden und Personen, die das Fahrzeug bringen', 'Berechtigtes Interesse an der Abwicklung des Auftrags (Art. 6 Abs. 1 Buchst. f DSGVO)'],
                     ['Reparaturhistorie nach Abschluss des Auftrags: frühere Arbeiten nachvollziehen, sicher und ohne Doppelarbeit reparieren, Ansprüche klären', 'Berechtigtes Interesse an fachgerechter Arbeit und an der Klärung von Ansprüchen (Art. 6 Abs. 1 Buchst. f DSGVO)'],
                     ['Gesetzliche Aufbewahrung von Belegen und Geschäftsbriefen', 'Rechtliche Verpflichtung (Art. 6 Abs. 1 Buchst. c DSGVO, § 147 AO, § 257 HGB)'],
@@ -179,7 +180,7 @@ function legal_content(string $key): array
                 ['p', 'Soweit es für Ihren Auftrag nötig ist, geben wir einzelne Daten an Teilelieferanten, Partnerbetriebe, Prüforganisationen, Versicherungen oder Leasinggeber weiter. Steuerberatung und Behörden erhalten Daten, soweit das Gesetz es erlaubt oder verlangt.'],
                 ['p', $transfer],
                 ['h', '5. Wie lange wir speichern'],
-                ['p', "Kunden-, Fahrzeug- und Auftragsdaten im Werkstattsystem löschen wir in der Regel, wenn seit dem Ende des Jahres mit dem letzten Vorgang $years Jahre vergangen sind. Das entspricht der regelmäßigen Verjährungsfrist. Länger speichern wir nur, wenn es im Einzelfall nötig ist, zum Beispiel bei einem offenen Streit. In Backups des Systems verschwinden gelöschte Daten nach höchstens 30 weiteren Tagen" . ($has('backup') ? ', im externen Backup nach dessen Aufbewahrungszeit' : '') . '.'],
+                ['p', "Kunden-, Fahrzeug- und Auftragsdaten im Werkstattsystem löschen wir in der Regel, wenn seit dem Ende des Jahres mit dem letzten Vorgang $years Jahre vergangen sind. Das entspricht der regelmäßigen Verjährungsfrist. Länger speichern wir nur, wenn es im Einzelfall nötig ist, zum Beispiel bei einem offenen Streit. In Backups des Systems verschwinden gelöschte Daten nach höchstens 30 weiteren Tagen" . ($has('backup') ? ', im externen Backup nach dessen Aufbewahrungszeit' : '') . '. Haben Sie nur einen Termin vereinbart und sind nicht als Kunde erfasst, löschen wir ihn nach 12 Monaten.'],
                 ['p', 'Buchungsbelege wie Rechnungen bewahren wir 8 Jahre auf, Geschäftsbriefe 6 Jahre, jeweils ab dem Ende des Kalenderjahres.'],
                 ['h', '6. Müssen Sie die Daten angeben?'],
                 ['p', 'Sie sind nicht gesetzlich dazu verpflichtet. Ohne Name, Kontaktmöglichkeit und Fahrzeugdaten können wir einen Auftrag aber meist nicht ausführen. Die Einwilligung in Erinnerungen ist freiwillig. Es gibt keine automatisierten Entscheidungen und kein Profiling.'],
@@ -219,22 +220,22 @@ function legal_content(string $key): array
                 ]),
                 ['h', '2. Kunden- und Auftragsverwaltung'],
                 $act([
-                    ['Zweck', 'Annahme und Durchführung von Service und Reparatur, Fahrzeug- und Reparaturhistorie, Gewährleistung, Rückfragen'],
+                    ['Zweck', 'Terminplanung, Annahme und Durchführung von Service und Reparatur, Fahrzeug- und Reparaturhistorie, Gewährleistung, Rückfragen'],
                     ['Rechtsgrundlage', 'Art. 6 Abs. 1 Buchst. b DSGVO; für Historie nach Auftragsende und Ansprechpartner Buchst. f'],
                     ['Interessenabwägung', 'Interesse: fachgerechte, sichere Arbeit und Klärung von Ansprüchen. Betroffene erwarten eine Historie in ihrer Werkstatt, die Daten sind wenig sensibel, die Speicherung ist befristet und ein Widerspruch möglich. Das Interesse überwiegt daher.'],
-                    ['Betroffene', 'Kunden, Ansprechpartner von Firmenkunden, Halter und Überbringer'],
-                    ['Daten', 'Kontaktdaten, Fahrzeugdaten einschließlich Kennzeichen und Fahrgestellnummer, Arbeiten, Teile, Kilometerstände, Fälligkeiten, Notizen, Datum der Datenschutzhinweise'],
+                    ['Betroffene', 'Kunden, Interessenten mit Termin, Ansprechpartner von Firmenkunden, Halter und Überbringer'],
+                    ['Daten', 'Kontaktdaten, Fahrzeugdaten einschließlich Kennzeichen und Fahrgestellnummer, Arbeiten, Teile, Kilometerstände, Fälligkeiten, Termine, Notizen, Datum der Datenschutzhinweise'],
                     ['Empfänger', "$processors. Im Einzelfall Teilelieferanten, Partnerbetriebe, Prüforganisationen, Versicherungen, Leasinggeber"],
                     ['Drittland', $third],
-                    ['Löschung', "Löschprüfung, wenn seit dem Ende des Jahres mit dem letzten Vorgang $years Jahre vergangen sind; Backups 30 Tage länger"],
+                    ['Löschung', "Löschprüfung, wenn seit dem Ende des Jahres mit dem letzten Vorgang $years Jahre vergangen sind; Termine ohne erfassten Kunden nach 12 Monaten; Backups 30 Tage länger"],
                     ['Schutzmaßnahmen', $tom],
                 ]),
                 ['h', '3. Erinnerungen an Hauptuntersuchung und Service'],
                 $act([
-                    ['Zweck', 'Kunden an fällige Termine erinnern. Das System zeigt Fälligkeiten nur an, es versendet selbst nichts.'],
+                    ['Zweck', 'Kunden an fällige Termine erinnern. Das System zeigt Fälligkeiten an und bereitet den Text vor. Es versendet selbst nichts. Ohne eingetragene Einwilligung bietet es keinen Kontaktweg an.'],
                     ['Rechtsgrundlage', 'Einwilligung, Art. 6 Abs. 1 Buchst. a DSGVO, § 7 UWG'],
                     ['Betroffene', 'Kunden mit Einwilligung'],
-                    ['Daten', 'Name, gewählter Kontaktweg, Fahrzeug, Fälligkeit, Datum und Umfang der Einwilligung'],
+                    ['Daten', 'Name, gewählter Kontaktweg, Fahrzeug, Fälligkeit, Datum und Umfang der Einwilligung, Vermerk über erfolgte Erinnerungen (Zeit, Weg, Mitarbeiter)'],
                     ['Empfänger', "$processors. Anbieter des E-Mail-Postfachs, falls genutzt"],
                     ['Drittland', $third],
                     ['Löschung', "Nutzung endet sofort mit Widerruf. Nachweis der Einwilligung bis $years Jahre nach Ende des Jahres der letzten Nutzung"],
@@ -318,6 +319,8 @@ function legal_content(string $key): array
                 ['h', '1. Fristen'],
                 ['table', ['Daten', 'Frist', 'Beginn', 'Begründung'], [
                     ['Kunde, Fahrzeuge, Historie', "$years Jahre", 'Ende des Jahres mit dem letzten Vorgang', 'Regelmäßige Verjährung (§§ 195, 199 BGB), Nachvollziehbarkeit der Arbeiten'],
+                    ['Termine ohne erfassten Kunden', '12 Monate, automatisch', 'Tag des Termins', 'Rückfragen, danach kein Zweck mehr'],
+                    ['Termine von Kunden und Vermerke über Erinnerungen', 'Mit dem Kunden oder Fahrzeug', 'Löschung des Kunden oder Fahrzeugs', 'Teil des Vorgangs, vermeidet doppelte Erinnerungen'],
                     ['Einwilligung in Erinnerungen', "$years Jahre als Nachweis", 'Ende des Jahres der letzten Nutzung', 'Nachweispflicht (Art. 7 Abs. 1 DSGVO). Nutzung endet sofort mit dem Widerruf'],
                     ['Rechnungen und andere Buchungsbelege (nicht im System)', '8 Jahre', 'Ende des Kalenderjahres', '§ 147 AO, § 257 HGB'],
                     ['Geschäftsbriefe, z. B. Auftragsbestätigungen (nicht im System)', '6 Jahre', 'Ende des Kalenderjahres', '§ 147 AO, § 257 HGB'],
@@ -790,10 +793,11 @@ function page_loeschpruefung(): void
 {
     require_admin();
     $cut = ((int) date('Y') - RETENTION_YEARS) . '-01-01';
-    // Letzter Vorgang: Neuanlage von Kunde oder Fahrzeug, oder jüngster Eintrag. Reine Korrekturen verlängern nicht.
+    // Letzter Vorgang: Neuanlage von Kunde oder Fahrzeug, jüngster Eintrag oder Termin. Reine Korrekturen verlängern nicht.
     $list = rows("SELECT * FROM (SELECT c.*, MAX(substr(c.created_at, 1, 10),
             COALESCE((SELECT MAX(substr(v.created_at, 1, 10)) FROM vehicles v WHERE v.customer_id = c.id), ''),
-            COALESCE((SELECT MAX(x.date) FROM history x JOIN vehicles v ON v.id = x.vehicle_id WHERE v.customer_id = c.id), '')) AS last
+            COALESCE((SELECT MAX(x.date) FROM history x JOIN vehicles v ON v.id = x.vehicle_id WHERE v.customer_id = c.id), ''),
+            COALESCE((SELECT MAX(a.date) FROM appointments a WHERE a.customer_id = c.id AND a.status <> 'Abgesagt'), '')) AS last
         FROM customers c) WHERE last < ? ORDER BY last LIMIT 500", [$cut]);
     render('Löschprüfung', function () use ($list, $cut) {
         crumbs(['Rechtliche Dokumente' => url('rechtliches'), 'Löschprüfung' => null]); ?>

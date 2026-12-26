@@ -31,6 +31,8 @@ Vorher in der *Verwaltung* ein Backup herunterladen. Dann die Ordner `app`, `bin
 
 **Von Version 1.2.1 oder älter:** Nach dem Update muss jede Person bei der nächsten Anmeldung einen zweiten Faktor einrichten, vorher sind keine Daten erreichbar. Informieren Sie Ihre Mitarbeiter und führen Sie das Update nicht mitten im Betrieb durch.
 
+**Von Version 1.3.0 oder älter:** Die erlaubten Kontaktwege für Erinnerungen werden jetzt angekreuzt statt eingetippt. Eindeutige alte Einträge wie „E-Mail, Telefon“ gelten weiter. Alles andere gilt vorsichtshalber nicht als Einwilligung, bis Sie es im Kundenformular neu ankreuzen.
+
 ### Zweiter Faktor (Passkey oder Authenticator-App)
 
 - Eins von beiden ist für jedes Konto Pflicht, beides zusammen ist möglich. Verwaltet wird es im Menü unter *Anmeldung & Sicherheit*.
