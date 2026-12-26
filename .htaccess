@@ -1,0 +1,4 @@
+# Falls die Domain auf diesen Ordner statt auf public/ zeigt:
+# Alles nach public/ leiten. src/, data/ und config.php bleiben so unerreichbar.
+RewriteEngine On
+RewriteRule ^(.*)$ public/$1 [L]
