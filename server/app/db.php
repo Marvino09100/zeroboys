@@ -103,6 +103,11 @@ function migrate(PDO $p): void
             year_from INTEGER, year_to INTEGER, kind TEXT NOT NULL, tools TEXT NOT NULL DEFAULT '',
             steps TEXT NOT NULL, notes TEXT NOT NULL DEFAULT '', $meta);
         ",
+        2 => "
+        ALTER TABLE customers ADD COLUMN privacy_date TEXT NOT NULL DEFAULT '';
+        ALTER TABLE customers ADD COLUMN consent_date TEXT NOT NULL DEFAULT '';
+        ALTER TABLE customers ADD COLUMN consent_ways TEXT NOT NULL DEFAULT '';
+        ",
     ];
     if ((int) $p->query('PRAGMA user_version')->fetchColumn() >= max(array_keys($steps))) {
         return;
@@ -193,6 +198,13 @@ function backup_to(string $file): void
     } finally {
         @unlink($tmp);
     }
+}
+
+/** Fristen aus dem Löschkonzept: Protokoll 12 Monate, Nachweise über Löschung und Auskunft 3 Jahre. */
+function cleanup(): void
+{
+    q("DELETE FROM audit WHERE at < ? AND (action NOT IN ('Gelöscht', 'Datenauskunft') OR at < ?)",
+        [date('Y-m-d H:i:s', strtotime('-12 months')), date('Y-m-d H:i:s', strtotime('-3 years'))]);
 }
 
 /** Ein Backup pro Tag, ältere als 30 Tage werden entfernt. Gibt den Dateinamen zurück. */

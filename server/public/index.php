@@ -18,7 +18,7 @@ foreach (['pdo_sqlite', 'mbstring', 'ctype'] as $ext) {
         exit("Die PHP-Erweiterung $ext fehlt. Bitte in Plesk aktivieren.");
     }
 }
-foreach (['db', 'auth', 'helpers', 'entities', 'pages'] as $f) {
+foreach (['db', 'auth', 'helpers', 'entities', 'pages', 'legal'] as $f) {
     require dirname(__DIR__) . "/app/$f.php";
 }
 
@@ -60,7 +60,7 @@ try {
     } elseif ($page === 'einrichtung') {
         $page = 'start';
     }
-    if (!$user && !in_array($page, ['einrichtung', 'anmelden'], true)) {
+    if (!$user && !in_array($page, ['einrichtung', 'anmelden', 'datenschutz'], true)) {
         redirect(url('anmelden'));
     }
     if ($user && $user['must_change'] && !in_array($page, ['passwort', 'abmelden'], true)) {
@@ -81,6 +81,10 @@ try {
         'datenauskunft' => page_datenauskunft(),
         'verwaltung' => page_verwaltung(),
         'backup' => page_backup(),
+        'rechtliches' => page_rechtliches(),
+        'dokument' => page_dokument(),
+        'datenschutz' => page_datenschutz(),
+        'loeschpruefung' => page_loeschpruefung(),
         'passwort' => page_passwort(),
         'anmelden' => page_anmelden(),
         'abmelden' => page_abmelden(),

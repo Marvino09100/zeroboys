@@ -104,6 +104,7 @@ function attempt_login(string $username, string $password): ?string
     login_session($user);
     audit('Anmeldung', 'benutzer', (int) $user['id']);
     try {
+        cleanup();
         backup_daily();
     } catch (Throwable $e) {
         error_log('WIS Backup: ' . $e->getMessage());

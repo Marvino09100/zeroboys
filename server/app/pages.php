@@ -162,6 +162,8 @@ function page_kunde(): void
                 'Mobil' => $c['mobile'] !== '' ? '<a href="tel:' . h(preg_replace('/[^0-9+]/', '', $c['mobile'])) . '">' . h($c['mobile']) . '</a>' : '',
                 'E-Mail' => $c['email'] !== '' ? '<a href="mailto:' . h($c['email']) . '">' . h($c['email']) . '</a>' : '',
                 'Notizen' => text($c['notes']),
+                'Datenschutzhinweise' => $c['privacy_date'] !== '' ? 'erhalten am ' . h(de_date($c['privacy_date'])) : '<span class="tag soon">noch nicht übergeben</span> <a href="' . h(url('dokument', ['d' => 'kundeninfo'])) . '">Öffnen</a>',
+                'Erinnerungen' => $c['consent_date'] !== '' ? 'erlaubt per ' . h($c['consent_ways']) . ' seit ' . h(de_date($c['consent_date'])) : 'keine Einwilligung',
             ]); ?>
         </section>
         <div class="head"><h2>Fahrzeuge</h2><a class="btn primary" href="<?= h(url('formular', ['typ' => 'fahrzeug', 'zu' => $c['id']])) ?>">+ Neues Auto</a></div>
@@ -534,6 +536,7 @@ function page_anmelden(): void
             <label>Benutzername<input name="username" required autofocus autocomplete="username" autocapitalize="none" spellcheck="false" value="<?= h(post('username')) ?>"></label>
             <label>Passwort<input type="password" name="password" required autocomplete="current-password"></label>
             <button class="btn primary">Anmelden</button>
+            <?php if (!legal_missing()): ?><p class="hint center"><a href="<?= h(url('datenschutz')) ?>">Impressum und Datenschutz</a></p><?php endif ?>
         </form>
     <?php });
 }
@@ -611,7 +614,7 @@ function page_verwaltung(): void
     $log = rows('SELECT a.*, u.name FROM audit a LEFT JOIN users u ON u.id = a.user_id ORDER BY a.id DESC LIMIT 100');
     $files = array_reverse(glob(data_dir() . '/backups/werkstatt-*.sqlite') ?: []);
     render('Verwaltung', function () use ($users, $log, $files) { ?>
-        <h1>Verwaltung</h1>
+        <div class="head"><h1>Verwaltung</h1><a class="btn" href="<?= h(url('rechtliches')) ?>">Rechtliche Dokumente</a></div>
         <h2>Mitarbeiter</h2>
         <div class="card list">
             <?php foreach ($users as $u): ?>

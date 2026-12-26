@@ -36,7 +36,7 @@ const php = spawn('php', ['-S', 'localhost:8124', '-t', path.join(root, 'public'
     const reset = await add('typ=reset', { make: 'Mercedes-Benz', model: 'Sprinter', year_from: '2006', year_to: '2018', kind: 'Ölservice', steps: 'Zündung einschalten\nTaste am Lenkrad halten\nZündung ausschalten' });
     console.log('ok  Einrichtung und Erfassung per Handy');
 
-    const pages = { start: '?p=start', kunden: '?p=kunden', kunde, fahrzeug: auto, formular: `?p=formular&typ=fahrzeug&zu=${kid}`, eintrag: '?p=formular&typ=eintrag&zu=1', resets: '?p=resets', reset, tipps: '?p=tipps', tipp, verwaltung: '?p=verwaltung', loeschen: `?p=loeschen&typ=kunde&id=${kid}`, passwort: '?p=passwort' };
+    const pages = { start: '?p=start', kunden: '?p=kunden', kunde, fahrzeug: auto, formular: `?p=formular&typ=fahrzeug&zu=${kid}`, eintrag: '?p=formular&typ=eintrag&zu=1', resets: '?p=resets', reset, tipps: '?p=tipps', tipp, verwaltung: '?p=verwaltung', loeschen: `?p=loeschen&typ=kunde&id=${kid}`, passwort: '?p=passwort', rechtliches: '?p=rechtliches', dokument: '?p=dokument&d=vvt' };
     const state = await phone.storageState();
     await Promise.all([['klein', { width: 320, height: 568 }, true], ['handy', { width: 390, height: 844 }, true], ['quer', { width: 844, height: 390 }, true], ['tablet', { width: 768, height: 1024 }, true], ['desktop', { width: 1280, height: 860 }, false]].map(async ([name, size, touch]) => {
       const ctx = await browser.newContext({ viewport: size, hasTouch: touch, isMobile: touch, deviceScaleFactor: 2, storageState: state, locale: 'de-DE' });
@@ -85,7 +85,7 @@ const php = spawn('php', ['-S', 'localhost:8124', '-t', path.join(root, 'public'
     await p.tap('.account .link');
     await p.waitForURL(/p=anmelden/);
     assert.deepEqual(problems, []);
-    console.log('ok  13 Seiten in 5 Größen, Live-Suche, Kontomenü, Abmelden');
+    console.log('ok  15 Seiten in 5 Größen, Live-Suche, Kontomenü, Abmelden');
   } catch (e) {
     failed = true;
     console.error('FEHLER', e.message, [...new Set(problems)].slice(0, 40));

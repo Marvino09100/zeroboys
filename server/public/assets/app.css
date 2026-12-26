@@ -97,6 +97,15 @@ dt { color: var(--muted); font-size: .85rem; } dd { margin: 0; overflow-wrap: an
 .scroll { overflow: auto; max-height: 420px; }
 table { border-collapse: collapse; width: 100%; font-size: .9rem; } th, td { text-align: left; padding: .4rem .7rem .4rem 0; border-bottom: 1px solid var(--line); }
 
+.center { text-align: center; }
+.row.doc:hover { background: none; } .doc > .grow { color: inherit; text-decoration: none; padding: .2rem 0; } .doc > .grow:hover strong { text-decoration: underline; }
+.legal { padding: clamp(1rem, 4vw, 2.5rem); max-width: 860px; }
+.legal h2 { margin: 1.6rem 0 .5rem; } .legal td, .legal th { padding: .5rem .7rem; vertical-align: top; border: 1px solid var(--line); overflow-wrap: anywhere; } .legal th { background: var(--tint); }
+.legal li { margin: .35rem 0; } .check { list-style: "\2610\00a0\00a0"; }
+.box { border: 1px solid var(--accent); border-radius: 6px; padding: .8rem 1rem; }
+mark { background: #ffe58a; color: inherit; }
+.sign { display: grid; grid-template-columns: 2fr 3fr; gap: 2rem; margin: 4rem 0 1.5rem; } .sign span { border-top: 1px solid var(--ink); padding-top: .3rem; font-size: .875rem; }
+
 /* Handy und Tablet hochkant, außerdem Handy quer */
 @media screen and (max-width: 800px), screen and (max-height: 500px) and (pointer: coarse) {
   :root { --nav: calc(60px + env(safe-area-inset-bottom)); }
@@ -163,6 +172,10 @@ table { border-collapse: collapse; width: 100%; font-size: .9rem; } th, td { tex
   .entry footer .meta { flex-basis: 100%; }
   .entry footer .btn { flex: 1; min-height: 44px; padding: .55rem; }
   .pager .btn { min-width: 96px; }
+  .row.doc { flex-wrap: nowrap; } .row.doc .grow { flex-basis: 0; }
+  /* Tabellen in Dokumenten untereinander */
+  .legal thead { display: none; } .legal tr { display: block; border: 1px solid var(--line); border-radius: 6px; margin-bottom: .6rem; padding: .3rem 0; }
+  .legal td { display: block; border: 0; padding: .3rem .8rem; } .legal td::before { content: attr(data-label); display: block; color: var(--muted); font-size: .8rem; }
 
   .form { grid-template-columns: minmax(0, 1fr); gap: .9rem; }
   /* iOS zeigt Datumsfelder sonst zu breit und mittig */
@@ -194,5 +207,8 @@ table { border-collapse: collapse; width: 100%; font-size: .9rem; } th, td { tex
   body.app { display: block; background: #fff; }
   .side, .btn, .crumbs, .related, .flash, .skip { display: none !important; }
   main { padding: 0; max-width: none; } .card { border-color: #999; break-inside: avoid; }
+  .noprint { display: none !important; } .legal { border: 0; padding: 0; max-width: none; break-inside: auto; font-size: 10.5pt; line-height: 1.4; } .legal tr, .sign, .legal li { break-inside: avoid; } .legal h2 { break-after: avoid; } .pagebreak { break-after: page; }
+  .legal td:empty { height: 2.2rem; }
+  @page { margin: 18mm; }
   a { color: inherit; text-decoration: none; } * { print-color-adjust: exact; }
 }

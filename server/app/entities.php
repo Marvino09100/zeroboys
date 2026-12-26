@@ -26,7 +26,10 @@ function entity(string $typ): array
                 'phone' => ['Telefon', 'tel', 40],
                 'mobile' => ['Mobil', 'tel', 40],
                 'email' => ['E-Mail', 'email', 160, ['wide' => true]],
-                'notes' => ['Notizen', 'textarea', 5000],
+                'notes' => ['Notizen', 'textarea', 5000, ['hint' => 'Nur Sachliches zu Auftrag und Fahrzeug, der Kunde kann Auskunft verlangen']],
+                'privacy_date' => ['Datenschutzhinweise erhalten am', 'date', 10, ['hint' => 'Bei der Erfassung aushändigen oder zusenden']],
+                'consent_date' => ['Einwilligung in Erinnerungen vom', 'date', 10, ['hint' => 'Nur mit unterschriebener Einwilligung. Bei Widerruf leeren.']],
+                'consent_ways' => ['Erlaubte Kontaktwege für Erinnerungen', 'text', 60, ['ph' => 'z. B. E-Mail, Telefon']],
             ],
         ],
         'fahrzeug' => [
@@ -92,11 +95,11 @@ function valid_date(string $v): bool
     return $d && $d->format('Y-m-d') === $v && $v >= '1900-01-01';
 }
 
-/** Liest und prüft die Formulareingaben. Gibt [Werte, Fehler je Feld] zurück. */
-function read_form(string $typ): array
+/** Liest und prüft Eingaben nach den Feldangaben. Gibt [Werte, Fehler je Feld] zurück. */
+function read_fields(array $fields): array
 {
     $data = $err = [];
-    foreach (entity($typ)['fields'] as $name => $f) {
+    foreach ($fields as $name => $f) {
         [$label, $type, $max] = $f;
         $o = $f[3] ?? [];
         $v = str_replace("\r\n", "\n", post($name));
@@ -135,6 +138,16 @@ function read_form(string $typ): array
             $err[$name] = 'Bitte einen Wert aus der Liste wählen.';
         }
         $data[$name] = $v;
+    }
+    return [$data, $err];
+}
+
+/** Wie read_fields, zusätzlich mit den Regeln der jeweiligen Art. */
+function read_form(string $typ): array
+{
+    [$data, $err] = read_fields(entity($typ)['fields']);
+    if ($typ === 'kunde' && ($data['consent_date'] === '') !== ($data['consent_ways'] === '')) {
+        $err[$data['consent_date'] === '' ? 'consent_date' : 'consent_ways'] ??= 'Bitte Datum und Kontaktwege zusammen angeben.';
     }
     if ($typ === 'kunde' && $data['last_name'] === '' && $data['company'] === '') {
         $err['last_name'] = 'Bitte Nachname oder Firma eingeben.';

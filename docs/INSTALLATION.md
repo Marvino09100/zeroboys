@@ -2,7 +2,7 @@
 
 ## 1. Server (Ubuntu mit Plesk)
 
-Voraussetzung: PHP 8.1 oder neuer mit `pdo_sqlite` und `mbstring`. Beides ist bei Plesk normalerweise vorhanden.
+Voraussetzung: PHP 8.1 oder neuer mit `pdo_sqlite`, `mbstring` und `zip` (für Word-Dateien). Das ist bei Plesk normalerweise vorhanden.
 
 1. **Subdomain anlegen**, z. B. `werkstatt.ihre-domain.de`: *Websites & Domains → Subdomain hinzufügen*.
 2. **SSL-Zertifikat** ausstellen: *SSL/TLS-Zertifikate → Let's Encrypt*. Ohne HTTPS startet das System nicht.
@@ -12,6 +12,8 @@ Voraussetzung: PHP 8.1 oder neuer mit `pdo_sqlite` und `mbstring`. Beides ist be
 5. **PHP-Version** 8.1 oder neuer wählen: *PHP-Einstellungen*.
 6. **Einrichten:** Die Subdomain im Browser öffnen. Der Einrichtungscode steht in `wis/data/einrichtungscode.txt` (im Dateimanager öffnen). Danach Werkstattname und Administratorkonto festlegen.
 7. **Mitarbeiter anlegen** unter *Verwaltung*. Jede Person sollte ein eigenes Konto haben.
+
+8. **Rechtliche Dokumente** ausfüllen, bevor echte Kunden erfasst werden: *Verwaltung → Rechtliche Dokumente → Firmenangaben*. Danach der „Checkliste vor dem ersten Kunden“ folgen.
 
 ### Backup
 
@@ -23,7 +25,7 @@ Voraussetzung: PHP 8.1 oder neuer mit `pdo_sqlite` und `mbstring`. Beides ist be
 
 ### Update
 
-Ordner `app`, `bin` und `public` ersetzen. **Den Ordner `data` nie löschen oder überschreiben**, er enthält alle Daten.
+Vorher in der *Verwaltung* ein Backup herunterladen. Dann die Ordner `app`, `bin` und `public` ersetzen. Die Datenbank passt sich beim ersten Aufruf selbst an. **Den Ordner `data` nie löschen oder überschreiben**, er enthält alle Daten.
 
 ### Administratorpasswort vergessen
 
@@ -68,4 +70,4 @@ Darum kümmern Sie sich:
 
 - Plesk, Ubuntu und PHP aktuell halten.
 - Die Datenbankdatei ist nicht verschlüsselt. Wer Vollzugriff auf den Server hat, kann sie lesen.
-- Auftragsverarbeitungsvertrag mit dem Hoster schließen, Verarbeitungsverzeichnis und Datenschutzhinweise ergänzen.
+- Auftragsverarbeitungsvertrag mit dem Hoster schließen und die Unterlagen unter *Rechtliche Dokumente* ausfüllen, prüfen lassen und anwenden.

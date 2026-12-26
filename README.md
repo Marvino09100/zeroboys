@@ -9,6 +9,7 @@ Webanwendung für Kfz-Werkstätten mit Windows-Desktopanwendung. Beide arbeiten 
 | Tipps & Tricks | Werkstattwissen nach Bereich und Hersteller |
 | Start | Schnellsuche und fällige HU- und Servicetermine |
 | Verwaltung | Mitarbeiterkonten, Backup, Protokoll (nur Administratoren) |
+| Rechtliche Dokumente | Datenschutzunterlagen, aus Ihren Firmenangaben gefüllt, als Word-Datei oder PDF, dazu jährliche Löschprüfung |
 
 ## Aufbau
 
@@ -16,6 +17,7 @@ Webanwendung für Kfz-Werkstätten mit Windows-Desktopanwendung. Beide arbeiten 
 - `desktop/`: Windows-Anwendung (Electron)
 - `tests/e2e.js`: automatischer Test aller Abläufe
 - `tests/mobile.js`: Test der Handy- und Tabletansicht
+- `tests/legal.js`: Test der rechtlichen Dokumente
 
 Installation: **[docs/INSTALLATION.md](docs/INSTALLATION.md)**
 
