@@ -83,11 +83,15 @@ const php = spawn('php', ['-S', 'localhost:8125', '-t', path.join(root, 'public'
 
     const a = await login('azubi');
     await a.goto(base + '?p=rechtliches');
-    assert.equal(await a.locator('.doc').count(), 3);
-    for (const u of ['?p=dokument&d=vvt', '?p=dokument&d=tom&word=1', '?p=dokument&alle=1', '?p=loeschpruefung']) assert.equal((await a.request.get(base + u)).status(), 403, u);
+    assert.equal(await a.locator('.doc').count(), 13);
+    assert.equal(await a.locator('main [name=firma], main a:text("Löschprüfung")').count(), 0);
+    for (const u of ['?p=dokument&d=vvt', '?p=dokument&d=tom&word=1', '?p=dokument&alle=1']) assert.equal((await a.request.get(base + u)).status(), 200, u);
+    const csrf = await a.locator('[name=csrf]').first().inputValue();
+    assert.equal((await a.request.post(base + '?p=rechtliches', { form: { csrf, firma: 'x' } })).status(), 403);
+    assert.equal((await a.request.get(base + '?p=loeschpruefung')).status(), 403);
     const anon = await browser.newContext();
     assert.match(await (await anon.request.get(base + '?p=datenschutz')).text(), /Kfz Muster &amp; Söhne GmbH/);
-    assert.equal((await anon.request.get(base + '?p=dokument&d=kundeninfo', { maxRedirects: 0 })).status(), 303);
+    for (const u of ['d=kundeninfo', 'alle=1']) assert.equal((await anon.request.get(base + '?p=dokument&' + u, { maxRedirects: 0 })).status(), 303);
     assert.equal(fs.readFileSync(path.join(data, 'php.log'), 'utf8').match(/(PHP )?(Warning|Notice|Deprecated|Fatal)|WIS/g), null);
     console.log('ok  Rechte, öffentliche Seite, keine Serverfehler');
   } catch (e) {

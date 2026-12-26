@@ -61,23 +61,23 @@ function legal_missing(): array
     return array_values(array_map(fn ($f) => $f[0], array_filter(legal_fields(), fn ($f, $k) => !empty($f[3]['required']) && $d[$k] === '', ARRAY_FILTER_USE_BOTH)));
 }
 
-/** Titel, Kurzbeschreibung und ob Mitarbeiter ohne Administratorrechte das Dokument sehen. */
+/** Titel und Kurzbeschreibung. Alle angemeldeten Personen dürfen sie lesen und herunterladen. */
 function legal_docs(): array
 {
     return [
-        'leitfaden' => ['Checkliste vor dem ersten Kunden', 'Hier anfangen: was vor dem Start erledigt sein muss', false],
-        'kundeninfo' => ['Datenschutzhinweise für Kunden', 'Jedem Kunden bei der Erfassung geben (Art. 13 DSGVO)', true],
-        'einwilligung' => ['Einwilligung in Erinnerungen', 'Freiwillig, für HU- und Service-Erinnerungen per E-Mail, Telefon oder Nachricht', true],
-        'vvt' => ['Verzeichnis der Verarbeitungstätigkeiten', 'Intern, auf Anfrage für die Aufsichtsbehörde (Art. 30 DSGVO)', false],
-        'tom' => ['Technische und organisatorische Maßnahmen', 'Intern, beschreibt die Datensicherheit (Art. 32 DSGVO)', false],
-        'loeschkonzept' => ['Löschkonzept', 'Intern, legt Fristen und Ablauf der Löschung fest', false],
-        'dsfa' => ['Prüfvermerk Folgenabschätzung und Datenschutzbeauftragter', 'Intern, begründet, was nötig ist und was nicht', false],
-        'avv' => ['Prüfliste Auftragsverarbeitung', 'Für den Vertrag mit Server-Anbieter und IT-Dienstleister (Art. 28 DSGVO)', false],
-        'mitarbeiterinfo' => ['Datenschutzhinweise für Mitarbeiter', 'Jeder Person mit Zugang geben (Art. 13 DSGVO)', true],
-        'verpflichtung' => ['Verpflichtung auf Vertraulichkeit', 'Von jeder Person mit Zugang unterschreiben lassen', false],
-        'datenpanne' => ['Notfallplan Datenpanne', 'Ablauf, Fristen und Meldeblatt (Art. 33 und 34 DSGVO)', false],
-        'betroffenenrechte' => ['Auskunft, Berichtigung, Löschung', 'Ablauf und Musterantworten für Kundenanfragen', false],
-        'webseite' => ['Impressum und Datenschutz der Anmeldeseite', 'Wird automatisch auf der Anmeldeseite verlinkt', false],
+        'leitfaden' => ['Checkliste vor dem ersten Kunden', 'Hier anfangen: was vor dem Start erledigt sein muss'],
+        'kundeninfo' => ['Datenschutzhinweise für Kunden', 'Jedem Kunden bei der Erfassung geben (Art. 13 DSGVO)'],
+        'einwilligung' => ['Einwilligung in Erinnerungen', 'Freiwillig, für HU- und Service-Erinnerungen per E-Mail, Telefon oder Nachricht'],
+        'vvt' => ['Verzeichnis der Verarbeitungstätigkeiten', 'Intern, auf Anfrage für die Aufsichtsbehörde (Art. 30 DSGVO)'],
+        'tom' => ['Technische und organisatorische Maßnahmen', 'Intern, beschreibt die Datensicherheit (Art. 32 DSGVO)'],
+        'loeschkonzept' => ['Löschkonzept', 'Intern, legt Fristen und Ablauf der Löschung fest'],
+        'dsfa' => ['Prüfvermerk Folgenabschätzung und Datenschutzbeauftragter', 'Intern, begründet, was nötig ist und was nicht'],
+        'avv' => ['Prüfliste Auftragsverarbeitung', 'Für den Vertrag mit Server-Anbieter und IT-Dienstleister (Art. 28 DSGVO)'],
+        'mitarbeiterinfo' => ['Datenschutzhinweise für Mitarbeiter', 'Jeder Person mit Zugang geben (Art. 13 DSGVO)'],
+        'verpflichtung' => ['Verpflichtung auf Vertraulichkeit', 'Von jeder Person mit Zugang unterschreiben lassen'],
+        'datenpanne' => ['Notfallplan Datenpanne', 'Ablauf, Fristen und Meldeblatt (Art. 33 und 34 DSGVO)'],
+        'betroffenenrechte' => ['Auskunft, Berichtigung, Löschung', 'Ablauf und Musterantworten für Kundenanfragen'],
+        'webseite' => ['Impressum und Datenschutz der Anmeldeseite', 'Wird automatisch auf der Anmeldeseite verlinkt'],
     ];
 }
 
@@ -720,8 +720,8 @@ function page_rechtliches(): void
     $missing = legal_missing();
     render('Rechtliche Dokumente', function () use ($data, $err, $missing) { ?>
         <div class="head"><h1>Rechtliche Dokumente</h1>
-            <?php if (is_admin()): ?><a class="btn" href="<?= h(url('loeschpruefung')) ?>">Löschprüfung</a>
-            <a class="btn primary" href="<?= h(url('dokument', ['alle' => 1])) ?>" download>Alle herunterladen</a><?php endif ?></div>
+            <?php if (is_admin()): ?><a class="btn" href="<?= h(url('loeschpruefung')) ?>">Löschprüfung</a><?php endif ?>
+            <a class="btn primary" href="<?= h(url('dokument', ['alle' => 1])) ?>" download>Alle herunterladen</a></div>
         <?php if (is_admin()): ?>
             <?php if ($missing): ?><p class="flash warn">Noch fehlen Firmenangaben. In den Dokumenten sind die Lücken gelb markiert.</p>
             <?php elseif ($data['avv'] === ''): ?><p class="flash warn">Der Vertrag zur Auftragsverarbeitung mit Ihrem Server-Anbieter ist noch nicht eingetragen. Speichern Sie bis dahin keine echten Kundendaten.</p><?php endif ?>
@@ -733,9 +733,9 @@ function page_rechtliches(): void
                     <?php foreach (legal_fields() as $k => $f) { field($k, $f, (string) $data[$k], $err[$k] ?? null); } ?>
                     <div class="buttons wide"><button class="btn primary">Speichern</button></div>
                 </form></details>
-        <?php endif ?>
+        <?php elseif ($missing): ?><p class="flash warn">Die Firmenangaben sind noch nicht vollständig, Lücken sind gelb markiert. Bitte einen Administrator, sie zu ergänzen.</p><?php endif ?>
         <div class="card list">
-            <?php foreach (legal_docs() as $k => [$title, $sub, $staff]): if (!$staff && !is_admin()) continue; ?>
+            <?php foreach (legal_docs() as $k => [$title, $sub]): ?>
                 <div class="row doc"><a class="grow" href="<?= h(url('dokument', ['d' => $k])) ?>"><strong><?= h($title) ?></strong><br><small><?= h($sub) ?></small></a>
                     <a class="btn" href="<?= h(url('dokument', ['d' => $k, 'word' => 1])) ?>" download aria-label="<?= h($title) ?> als Word-Datei">Word</a></div>
             <?php endforeach ?>
@@ -748,7 +748,6 @@ function page_dokument(): void
 {
     $docs = legal_docs();
     if (get('alle') === '1') {
-        require_admin();
         $files = [];
         foreach ($docs as $k => $doc) {
             $files[legal_filename($k)] = legal_docx($doc[0], legal_content($k));
@@ -758,9 +757,6 @@ function page_dokument(): void
     }
     $key = get('d');
     $doc = $docs[$key] ?? fail(404, 'Dieses Dokument gibt es nicht.');
-    if (!$doc[2]) {
-        require_admin();
-    }
     $content = legal_content($key);
     if (get('word') === '1') {
         send_file(legal_filename($key), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', legal_docx($doc[0], $content));
