@@ -12,13 +12,13 @@ error_reporting(E_ALL);
 mb_internal_encoding('UTF-8');
 date_default_timezone_set('Europe/Berlin');
 
-foreach (['pdo_sqlite', 'mbstring', 'ctype'] as $ext) {
+foreach (['pdo_sqlite', 'mbstring', 'ctype', 'openssl'] as $ext) {
     if (!extension_loaded($ext)) {
         http_response_code(500);
         exit("Die PHP-Erweiterung $ext fehlt. Bitte in Plesk aktivieren.");
     }
 }
-foreach (['db', 'auth', 'helpers', 'entities', 'pages', 'legal'] as $f) {
+foreach (['db', 'auth', 'mfa', 'qr', 'helpers', 'entities', 'pages', 'legal'] as $f) {
     require dirname(__DIR__) . "/app/$f.php";
 }
 
@@ -60,11 +60,15 @@ try {
     } elseif ($page === 'einrichtung') {
         $page = 'start';
     }
-    if (!$user && !in_array($page, ['einrichtung', 'anmelden', 'datenschutz'], true)) {
+    if (!$user && !in_array($page, ['einrichtung', 'anmelden', 'bestaetigen', 'passkey', 'abmelden', 'datenschutz'], true)) {
         redirect(url('anmelden'));
     }
     if ($user && $user['must_change'] && !in_array($page, ['passwort', 'abmelden'], true)) {
         redirect(url('passwort'));
+    }
+    // Ohne Passkey oder Authenticator-App bleibt alles außer der Einrichtung gesperrt.
+    if ($user && !$user['must_change'] && !account_ready($user) && !in_array($page, ['sicherheit', 'passkey', 'passwort', 'abmelden'], true)) {
+        redirect(url('sicherheit'));
     }
 
     match ($page) {
@@ -85,6 +89,9 @@ try {
         'dokument' => page_dokument(),
         'datenschutz' => page_datenschutz(),
         'loeschpruefung' => page_loeschpruefung(),
+        'sicherheit' => page_sicherheit(),
+        'passkey' => page_passkey(),
+        'bestaetigen' => page_bestaetigen(),
         'passwort' => page_passwort(),
         'anmelden' => page_anmelden(),
         'abmelden' => page_abmelden(),

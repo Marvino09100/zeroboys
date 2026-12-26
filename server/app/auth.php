@@ -62,30 +62,40 @@ function require_admin(): void
 function login_session(array $user): void
 {
     session_regenerate_id(true);
+    unset($_SESSION['pending'], $_SESSION['wa'], $_SESSION['sudo']);
     $_SESSION['uid'] = (int) $user['id'];
     $_SESSION['epoch'] = (int) $user['epoch'];
     $_SESSION['login'] = $_SESSION['seen'] = time();
     $_SESSION['csrf'] = bin2hex(random_bytes(32));
 }
 
-/** Prüft die Anmeldung. Gibt bei Misserfolg eine Fehlermeldung zurück, sonst null. */
-function attempt_login(string $username, string $password): ?string
+/**
+ * Zählt einen Versuch und sagt, ob er noch erlaubt ist (Fenster 15 Minuten).
+ * Erst zählen, dann prüfen: so helfen auch parallele Anfragen beim Raten nicht.
+ */
+function throttle(string $key, int $perBoth, int $perIp, int $perKey): bool
 {
     $ip = $_SERVER['REMOTE_ADDR'] ?? '';
-    $key = mb_substr(fold(trim($username)), 0, 100);
-    $since = time() - 900;
-    // Versuch zuerst zählen, dann prüfen: so helfen auch parallele Anfragen beim Raten nicht.
-    $allowed = transaction(function () use ($key, $ip, $since) {
-        q('DELETE FROM login_attempts WHERE at < ?', [$since]);
+    return transaction(function () use ($key, $ip, $perBoth, $perIp, $perKey) {
+        q('DELETE FROM login_attempts WHERE at < ?', [time() - 900]);
         $n = row('SELECT COALESCE(SUM(username = ? AND ip = ?), 0) both, COALESCE(SUM(ip = ?), 0) ip,
                   COALESCE(SUM(username = ?), 0) name FROM login_attempts', [$key, $ip, $ip, $key]);
-        if ($n['both'] >= 5 || $n['ip'] >= 25 || $n['name'] >= 50) {
+        if ($n['both'] >= $perBoth || $n['ip'] >= $perIp || $n['name'] >= $perKey) {
             return false;
         }
         q('INSERT INTO login_attempts (username, ip, at) VALUES (?, ?, ?)', [$key, $ip, time()]);
         return true;
     });
-    if (!$allowed) {
+}
+
+/**
+ * Prüft Benutzername und Passwort. Gibt bei Misserfolg eine Fehlermeldung zurück, sonst null.
+ * Mit eingerichtetem zweiten Faktor ist die Person danach noch nicht angemeldet, nur vorgemerkt.
+ */
+function attempt_login(string $username, string $password): ?string
+{
+    $key = 'pw:' . mb_substr(fold(trim($username)), 0, 100);
+    if (!throttle($key, 5, 25, 50)) {
         return 'Zu viele Fehlversuche. Bitte warten Sie 15 Minuten.';
     }
     $user = row('SELECT * FROM users WHERE username = ? AND active = 1', [trim($username)]);
@@ -99,17 +109,28 @@ function attempt_login(string $username, string $password): ?string
     if (password_needs_rehash($hash, PASSWORD_DEFAULT)) {
         q('UPDATE users SET password_hash = ? WHERE id = ?', [password_hash($password, PASSWORD_DEFAULT), $user['id']]);
     }
-    q('DELETE FROM login_attempts WHERE username = ? AND ip = ?', [$key, $ip]);
+    q('DELETE FROM login_attempts WHERE username = ? AND ip = ?', [$key, $_SERVER['REMOTE_ADDR'] ?? '']);
+    if (has_factor($user)) {
+        session_regenerate_id(true);
+        $_SESSION['pending'] = ['uid' => (int) $user['id'], 'epoch' => (int) $user['epoch'], 'time' => time()];
+    } else {
+        complete_login($user, 'nur Passwort, zweiter Faktor fehlt noch');
+    }
+    return null;
+}
+
+/** Schließt die Anmeldung ab, nachdem alle nötigen Faktoren geprüft sind. */
+function complete_login(array $user, string $how): void
+{
     q('UPDATE users SET last_login = ? WHERE id = ?', [now(), $user['id']]);
     login_session($user);
-    audit('Anmeldung', 'benutzer', (int) $user['id']);
+    audit("Anmeldung ($how)", 'benutzer', (int) $user['id'], (int) $user['id']);
     try {
         cleanup();
         backup_daily();
     } catch (Throwable $e) {
         error_log('WIS Backup: ' . $e->getMessage());
     }
-    return null;
 }
 
 function password_error(string $pw, string $username): ?string

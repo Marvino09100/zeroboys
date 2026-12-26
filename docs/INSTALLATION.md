@@ -2,7 +2,7 @@
 
 ## 1. Server (Ubuntu mit Plesk)
 
-Voraussetzung: PHP 8.1 oder neuer mit `pdo_sqlite`, `mbstring` und `zip` (für Word-Dateien). Das ist bei Plesk normalerweise vorhanden.
+Voraussetzung: PHP 8.1 oder neuer mit `pdo_sqlite`, `mbstring`, `openssl` und `zip` (für Word-Dateien). Das ist bei Plesk normalerweise vorhanden.
 
 1. **Subdomain anlegen**, z. B. `werkstatt.ihre-domain.de`: *Websites & Domains → Subdomain hinzufügen*.
 2. **SSL-Zertifikat** ausstellen: *SSL/TLS-Zertifikate → Let's Encrypt*. Ohne HTTPS startet das System nicht.
@@ -10,8 +10,8 @@ Voraussetzung: PHP 8.1 oder neuer mit `pdo_sqlite`, `mbstring` und `zip` (für W
 4. **Dokumentenstamm** der Subdomain auf `wis/public` setzen: *Hosting-Einstellungen → Dokumentenstamm*.
    Das ist wichtig: Nur so liegt die Datenbank außerhalb des Web-Bereichs. Liegt sie innerhalb, sperrt sich das System selbst.
 5. **PHP-Version** 8.1 oder neuer wählen: *PHP-Einstellungen*.
-6. **Einrichten:** Die Subdomain im Browser öffnen. Der Einrichtungscode steht in `wis/data/einrichtungscode.txt` (im Dateimanager öffnen). Danach Werkstattname und Administratorkonto festlegen.
-7. **Mitarbeiter anlegen** unter *Verwaltung*. Jede Person sollte ein eigenes Konto haben.
+6. **Einrichten:** Die Subdomain im Browser öffnen. Der Einrichtungscode steht in `wis/data/einrichtungscode.txt` (im Dateimanager öffnen). Danach Werkstattname und Administratorkonto festlegen und einen Passkey oder eine Authenticator-App einrichten.
+7. **Mitarbeiter anlegen** unter *Verwaltung*. Jede Person sollte ein eigenes Konto haben. Bei der ersten Anmeldung richtet sie selbst Passwort und zweiten Faktor ein.
 
 8. **Rechtliche Dokumente** ausfüllen, bevor echte Kunden erfasst werden: *Verwaltung → Rechtliche Dokumente → Firmenangaben*. Danach der „Checkliste vor dem ersten Kunden“ folgen.
 
@@ -23,11 +23,23 @@ Voraussetzung: PHP 8.1 oder neuer mit `pdo_sqlite`, `mbstring` und `zip` (für W
 
 **Wiederherstellen:** Subdomain in Plesk deaktivieren. In `wis/data` die Dateien `werkstatt.sqlite`, `werkstatt.sqlite-wal` und `werkstatt.sqlite-shm` an einen anderen Ort verschieben. Das gewünschte Backup nach `wis/data` kopieren und in `werkstatt.sqlite` umbenennen. Subdomain wieder aktivieren.
 
+Die Datei `wis/data/schluessel.bin` gehört nicht zu diesen Backups. Sie entschlüsselt die Geheimnisse der Authenticator-Apps. Beim Umzug auf einen anderen Server müssen Sie sie mitnehmen. Fehlt sie, funktionieren App-Codes nicht mehr, Passkeys und Notfallcodes schon. Der Plesk-*Backup-Manager* sichert sie mit.
+
 ### Update
 
 Vorher in der *Verwaltung* ein Backup herunterladen. Dann die Ordner `app`, `bin` und `public` ersetzen. Die Datenbank passt sich beim ersten Aufruf selbst an. **Den Ordner `data` nie löschen oder überschreiben**, er enthält alle Daten.
 
-### Administratorpasswort vergessen
+**Von Version 1.2.1 oder älter:** Nach dem Update muss jede Person bei der nächsten Anmeldung einen zweiten Faktor einrichten, vorher sind keine Daten erreichbar. Informieren Sie Ihre Mitarbeiter und führen Sie das Update nicht mitten im Betrieb durch.
+
+### Zweiter Faktor (Passkey oder Authenticator-App)
+
+- Eins von beiden ist für jedes Konto Pflicht, beides zusammen ist möglich. Verwaltet wird es im Menü unter *Anmeldung & Sicherheit*.
+- **Passkeys gelten nur für die Adresse, unter der sie eingerichtet wurden.** Legen Sie die Subdomain deshalb endgültig fest. Nach einem Adresswechsel helfen App-Code oder Notfallcode, danach richtet jede Person einen neuen Passkey ein.
+- Für Authenticator-Apps muss die Uhrzeit auf Server und Handy stimmen.
+- **Gerät verloren:** mit Notfallcode anmelden. Ohne Codes setzt ein Administrator den zweiten Faktor zurück: *Verwaltung → Person öffnen → Passkeys und Authenticator-App → Zurücksetzen*. Vergewissern Sie sich vorher, dass wirklich die Person selbst fragt.
+- Empfehlung: Zwei Personen als Administrator anlegen, damit sich niemand endgültig aussperrt.
+
+### Administrator ausgesperrt
 
 Per SSH als Benutzer des Abonnements, im Ordner `wis`:
 
@@ -35,7 +47,7 @@ Per SSH als Benutzer des Abonnements, im Ordner `wis`:
 /opt/plesk/php/8.3/bin/php bin/passwort.php BENUTZERNAME
 ```
 
-Der Befehl gibt ein neues Startpasswort aus. Passen Sie `8.3` an Ihre PHP-Version an. Führen Sie ihn nicht als `root` aus, sonst kann die Webanwendung die Datenbank eventuell nicht mehr beschreiben.
+Der Befehl gibt ein neues Startpasswort aus. Mit dem Zusatz `--faktoren` entfernt er auch Passkeys, Authenticator-App und Notfallcodes der Person. Passen Sie `8.3` an Ihre PHP-Version an. Führen Sie ihn nicht als `root` aus, sonst kann die Webanwendung die Datenbank eventuell nicht mehr beschreiben.
 
 ## 2. Windows-Anwendung
 
@@ -52,13 +64,14 @@ Eine App aus dem Store ist nicht nötig. Öffnen Sie die Serveradresse im Browse
 - **iPhone / iPad (Safari):** *Teilen → Zum Home-Bildschirm*
 - **Android (Chrome):** *Menü (⋮) → Zum Startbildschirm hinzufügen* oder *App installieren*
 
-Danach startet das System wie eine App. Sichern Sie Geräte mit Kundenzugriff mit einer Displaysperre. Geht ein Gerät verloren, setzen Sie unter *Verwaltung* ein neues Startpasswort für die Person. Das meldet sie auf allen Geräten ab.
+Danach startet das System wie eine App. Sichern Sie Geräte mit Kundenzugriff mit einer Displaysperre. Geht ein Gerät verloren, setzen Sie unter *Verwaltung* Passkeys und Authenticator-App der Person zurück und vergeben Sie ein neues Startpasswort. Das meldet sie auf allen Geräten ab.
 
 ## Datensicherheit
 
 Eingebaut:
 
 - Zugriff nur mit Konto über HTTPS. Passwörter werden nur als Hash gespeichert.
+- Zweiter Faktor für alle Konten Pflicht: Passkey oder Authenticator-App, dazu einmalige Notfallcodes.
 - Sperre nach 5 Fehlversuchen für 15 Minuten. Automatische Abmeldung nach 2 Stunden ohne Aktivität.
 - Mitarbeiter dürfen anlegen und bearbeiten. Löschen, Datenauskunft und Backup sind Administratoren vorbehalten.
 - Protokoll über Anmeldungen und Änderungen.

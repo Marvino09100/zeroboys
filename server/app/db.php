@@ -108,6 +108,16 @@ function migrate(PDO $p): void
         ALTER TABLE customers ADD COLUMN consent_date TEXT NOT NULL DEFAULT '';
         ALTER TABLE customers ADD COLUMN consent_ways TEXT NOT NULL DEFAULT '';
         ",
+        3 => "
+        ALTER TABLE users ADD COLUMN totp_secret TEXT NOT NULL DEFAULT '';
+        ALTER TABLE users ADD COLUMN totp_last INTEGER NOT NULL DEFAULT 0;
+        CREATE TABLE passkeys (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            cred_id TEXT NOT NULL UNIQUE, public_key TEXT NOT NULL, sign_count INTEGER NOT NULL DEFAULT 0, rp_id TEXT NOT NULL,
+            name TEXT NOT NULL, created_at TEXT NOT NULL, last_used TEXT);
+        CREATE INDEX passkeys_user ON passkeys(user_id);
+        CREATE TABLE recovery_codes (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, hash TEXT NOT NULL);
+        CREATE INDEX recovery_user ON recovery_codes(user_id);
+        ",
     ];
     if ((int) $p->query('PRAGMA user_version')->fetchColumn() >= max(array_keys($steps))) {
         return;

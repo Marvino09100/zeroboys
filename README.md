@@ -18,6 +18,7 @@ Webanwendung für Kfz-Werkstätten mit Windows-Desktopanwendung. Beide arbeiten 
 - `tests/e2e.js`: automatischer Test aller Abläufe
 - `tests/mobile.js`: Test der Handy- und Tabletansicht
 - `tests/legal.js`: Test der rechtlichen Dokumente
+- `tests/mfa.js`: Test von Passkeys, Authenticator-App und Notfallcodes
 
 Installation: **[docs/INSTALLATION.md](docs/INSTALLATION.md)**
 

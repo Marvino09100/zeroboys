@@ -51,3 +51,49 @@ if (matchMedia('(pointer: fine)').matches) document.querySelector('[data-focus]'
 // Kontomenü beim Tippen daneben schließen.
 const account = document.querySelector('.account');
 document.addEventListener('click', (e) => { if (account?.open && !account.contains(e.target)) account.open = false; });
+
+// Passkeys
+const toBytes = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+const toText = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const passkeyCall = async (csrf, data) => {
+  const res = await fetch('?p=passkey', { method: 'POST', body: new URLSearchParams({ csrf, ...data }) });
+  const json = await res.json().catch(() => ({ error: 'Bitte laden Sie die Seite neu und versuchen Sie es noch einmal.' }));
+  if (json.error) throw new Error(json.error);
+  return json;
+};
+document.querySelectorAll('[data-passkey]').forEach((button) => {
+  if (!window.PublicKeyCredential) {
+    button.disabled = true;
+    document.querySelector('[data-passkey-missing]')?.removeAttribute('hidden');
+    return;
+  }
+  button.hidden = false;
+  button.addEventListener('click', async () => {
+    const box = document.querySelector('[data-passkey-error]');
+    const { csrf, passkey } = button.dataset;
+    box.hidden = true;
+    button.disabled = true;
+    try {
+      const { publicKey: o } = await passkeyCall(csrf, { schritt: passkey === 'create' ? 'neu' : 'frage' });
+      o.challenge = toBytes(o.challenge);
+      let data;
+      if (passkey === 'create') {
+        o.user.id = toBytes(o.user.id);
+        o.excludeCredentials.forEach((c) => { c.id = toBytes(c.id); });
+        const { response: r } = await navigator.credentials.create({ publicKey: o });
+        data = { schritt: 'speichern', name: document.querySelector('[data-passkey-name]').value, client: toText(r.clientDataJSON), auth: toText(r.getAuthenticatorData()), key: toText(r.getPublicKey()) };
+      } else {
+        o.allowCredentials.forEach((c) => { c.id = toBytes(c.id); });
+        const { rawId, response: r } = await navigator.credentials.get({ publicKey: o });
+        data = { schritt: 'antwort', id: toText(rawId), client: toText(r.clientDataJSON), auth: toText(r.authenticatorData), sig: toText(r.signature) };
+      }
+      location.href = (await passkeyCall(csrf, data)).url;
+    } catch (e) {
+      box.textContent = e.name === 'InvalidStateError' ? 'Auf diesem Gerät ist bereits ein Passkey eingerichtet.'
+        : e.name === 'NotAllowedError' ? 'Der Vorgang wurde abgebrochen oder es gibt hier keinen passenden Passkey.'
+          : e instanceof DOMException ? 'Passkeys funktionieren auf diesem Gerät nicht. Nutzen Sie die Authenticator-App.' : e.message;
+      box.hidden = false;
+      button.disabled = false;
+    }
+  });
+});

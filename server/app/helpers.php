@@ -195,8 +195,8 @@ function asset(string $f): string
 function render(string $title, callable $body, string $active = ''): void
 {
     $u = current_user();
-    if ($u && $u['must_change']) {
-        $u = null; // Bis zum Passwortwechsel keine Navigation
+    if ($u && !account_ready($u)) {
+        $u = null; // Bis Passwort und zweiter Faktor stehen, keine Navigation
     }
     $shop = setting('shop', 'Werkstatt');
     $nav = ['start' => 'Start', 'kunden' => 'Kunden', 'resets' => 'Service-Reset', 'tipps' => 'Tipps & Tricks'];
@@ -230,7 +230,7 @@ function render(string $title, callable $body, string $active = ''): void
             <?php endforeach ?>
         </nav>
         <div class="user">
-            <strong><?= h($u['name']) ?></strong><a href="<?= h(url('rechtliches')) ?>"><u>Rechtliche Dokumente</u></a><a href="<?= h(url('passwort')) ?>"><u>Passwort ändern</u></a>
+            <strong><?= h($u['name']) ?></strong><a href="<?= h(url('rechtliches')) ?>"><u>Rechtliche Dokumente</u></a><a href="<?= h(url('sicherheit')) ?>"><u>Anmeldung & Sicherheit</u></a><a href="<?= h(url('passwort')) ?>"><u>Passwort ändern</u></a>
             <form method="post" action="<?= h(url('abmelden')) ?>"><?= csrf_field() ?><button class="link">Abmelden</button></form>
         </div>
         <details class="account">
@@ -238,6 +238,7 @@ function render(string $title, callable $body, string $active = ''): void
             <div>
                 <strong><?= h($u['name']) ?></strong>
                 <a href="<?= h(url('rechtliches')) ?>">Rechtliche Dokumente</a>
+                <a href="<?= h(url('sicherheit')) ?>">Anmeldung & Sicherheit</a>
                 <a href="<?= h(url('passwort')) ?>">Passwort ändern</a>
                 <form method="post" action="<?= h(url('abmelden')) ?>"><?= csrf_field() ?><button class="link">Abmelden</button></form>
             </div>

@@ -4,6 +4,7 @@
 const { chromium } = require('playwright');
 const { spawn, execFileSync } = require('child_process');
 const assert = require('assert');
+const { enroll } = require('./lib');
 const fs = require('fs'), os = require('os'), path = require('path');
 
 const root = path.join(__dirname, '..', 'server');
@@ -38,6 +39,7 @@ const PW = 'Schraube-Lampe-77';
     assert.match(await body(), /Einrichtungscode stimmt nicht/);
     await fill({ code: fs.readFileSync(path.join(data, 'einrichtungscode.txt'), 'utf8'), password: PW, password2: PW });
     await p.click('button:text("Einrichten")');
+    await enroll(p);
     assert.match(await body(), /Guten Tag, Chef/);
     assert(!fs.existsSync(path.join(data, 'einrichtungscode.txt')));
     ok('Einrichtung nur mit Code vom Server');
@@ -151,10 +153,13 @@ const PW = 'Schraube-Lampe-77';
     a.setDefaultTimeout(5000);
     await a.goto(base);
     await shot2(a, 'anmelden');
-    await a.fill('[name=username]', 'azubi'); await a.fill('[name=password]', 'Startpasswort-12'); await a.click('button');
+    await a.fill('[name=username]', 'azubi'); await a.fill('[name=password]', 'Startpasswort-12'); await a.click('main .primary');
     await a.goto(base + '?p=kunden');
     assert.match(a.url(), /p=passwort/);
     await a.fill('[name=old]', 'Startpasswort-12'); await a.fill('[name=password]', PW); await a.fill('[name=password2]', PW); await a.click('button:text("Speichern")');
+    await a.goto(base + '?p=kunden');
+    assert.match(a.url(), /p=sicherheit/, 'ohne zweiten Faktor kein Zugriff');
+    await enroll(a);
     assert.match(await a.locator('main').innerText(), /Guten Tag, Azubi/);
     const kid = new URL(kunde).searchParams.get('id');
     for (const u of ['?p=verwaltung', `?p=loeschen&typ=kunde&id=${kid}`, `?p=datenauskunft&id=${kid}`]) assert.equal((await a.goto(base + u)).status(), 403, u);
@@ -181,7 +186,7 @@ const PW = 'Schraube-Lampe-77';
     assert.match(a.url(), /p=anmelden/);
     // Fehlversuche
     let last = '';
-    for (let i = 0; i < 6; i++) { await a.fill('[name=username]', 'chef'); await a.fill('[name=password]', 'falsch' + i); await a.click('button'); last = await a.locator('main').innerText(); }
+    for (let i = 0; i < 6; i++) { await a.fill('[name=username]', 'chef'); await a.fill('[name=password]', 'falsch' + i); await a.click('main .primary'); await a.waitForLoadState(); last = await a.locator('main').innerText(); }
     assert.match(last, /Zu viele Fehlversuche/);
     ok('Zugriff nur angemeldet, Sperre wirkt sofort, Schutz gegen Passwort-Raten');
 
@@ -208,7 +213,9 @@ const PW = 'Schraube-Lampe-77';
     await p.goto(base);
     assert.match(p.url(), /p=anmelden/);
     await fill({ username: 'chef', password: out.trim().split(' ').pop() });
-    await p.click('button:text("Anmelden")');
+    await p.click('button:text-is("Anmelden")');
+    await p.click('text=Mit Passkey bestätigen');
+    await p.waitForURL(/p=passwort/);
     assert.match(await body(), /eigenes Passwort/);
     ok('Notfall-Passwort beendet alte Sitzungen');
 

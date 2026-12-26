@@ -4,6 +4,7 @@
 const { chromium } = require('playwright');
 const { spawn, execFileSync } = require('child_process');
 const assert = require('assert');
+const { enroll } = require('./lib');
 const fs = require('fs'), os = require('os'), path = require('path');
 const root = path.join(__dirname, '..', 'server');
 const data = fs.mkdtempSync(path.join(os.tmpdir(), 'wis-recht-'));
@@ -18,7 +19,7 @@ foreach ([['Alt','2018-05-01'],['Neu',now()],['AltAktiv','2018-05-01']] as [$n,$
 q("INSERT INTO vehicles (customer_id,make,created_at,updated_at) VALUES (3,'BMW','2018-05-01','2018-05-01')");
 q("INSERT INTO history (vehicle_id,date,kind,title,created_at,updated_at) VALUES (1,?,'Service','x','2018-05-01','2018-05-01')", [date('Y-m-d')]);
 foreach ([['Geändert','-13 months'],['Geändert','-11 months'],['Gelöscht','-13 months'],['Gelöscht','-37 months']] as [$a,$t]) q("INSERT INTO audit (at,action) VALUES (?,?)", [date('Y-m-d H:i:s', strtotime($t)), $a]);
-foreach (['privacy_date','consent_date','consent_ways'] as $c) db()->exec("ALTER TABLE customers DROP COLUMN $c"); db()->exec('PRAGMA user_version = 1');`);
+db()->exec('DROP TABLE passkeys; DROP TABLE recovery_codes; ALTER TABLE users DROP COLUMN totp_secret; ALTER TABLE users DROP COLUMN totp_last'); foreach (['privacy_date','consent_date','consent_ways'] as $c) db()->exec("ALTER TABLE customers DROP COLUMN $c"); db()->exec('PRAGMA user_version = 1');`);
 
 const php = spawn('php', ['-S', 'localhost:8125', '-t', path.join(root, 'public')], { env, stdio: ['ignore', 'ignore', fs.openSync(path.join(data, 'php.log'), 'w')] });
 (async () => {
@@ -28,11 +29,11 @@ const php = spawn('php', ['-S', 'localhost:8125', '-t', path.join(root, 'public'
     for (let i = 0; i < 50; i++) { try { await fetch(base); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
     const login = async (user) => {
       const ctx = await browser.newContext({ locale: 'de-DE', deviceScaleFactor: 2 }); const p = await ctx.newPage(); p.setDefaultTimeout(5000);
-      await p.goto(base); await p.fill('[name=username]', user); await p.fill('[name=password]', PW); await p.click('main button'); await p.waitForSelector('text=Guten Tag'); return p;
+      await p.goto(base); await p.fill('[name=username]', user); await p.fill('[name=password]', PW); await p.click('main .primary'); await enroll(p); await p.waitForSelector('text=Guten Tag'); return p;
     };
     const p = await login('chef');
     const body = () => p.locator('main').innerText();
-    assert.equal(php1("echo val('PRAGMA user_version'), val('SELECT COUNT(*) FROM customers'), val(\"SELECT COUNT(*) FROM audit WHERE action IN ('Geändert','Gelöscht')\");"), '232');
+    assert.equal(php1("echo val('PRAGMA user_version'), val('SELECT COUNT(*) FROM customers'), val(\"SELECT COUNT(*) FROM audit WHERE action IN ('Geändert','Gelöscht')\");"), '332');
     console.log('ok  Update der Datenbank ohne Datenverlust, Protokollfristen');
 
     assert.equal((await p.goto(base + '?p=datenschutz')).status(), 404);

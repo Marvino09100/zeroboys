@@ -520,22 +520,24 @@ function page_anmelden(): void
     if (current_user()) {
         redirect(url('start'));
     }
+    unset($_SESSION['pending']); // Neu beginnen, falls vorher jemand den zweiten Schritt abgebrochen hat
     $err = null;
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $err = attempt_login(post('username'), post_raw('password'));
         if ($err === null) {
-            redirect(url('start'));
+            redirect(url(isset($_SESSION['pending']) ? 'bestaetigen' : 'start'));
         }
         http_response_code(401);
     }
     render('Anmelden', function () use ($err) { ?>
         <form class="card narrow" method="post" action="<?= h(url('anmelden')) ?>">
             <img src="assets/icon.png" alt="" width="64" height="64"><h1><?= h(setting('shop', 'Werkstatt')) ?></h1>
-            <?php if ($err): ?><p class="flash bad" role="alert"><?= h($err) ?></p><?php endif ?>
+            <p class="flash bad" role="alert" data-passkey-error <?= $err ? '' : 'hidden' ?>><?= h($err) ?></p>
             <?= csrf_field() ?>
             <label>Benutzername<input name="username" required autofocus autocomplete="username" autocapitalize="none" spellcheck="false" value="<?= h(post('username')) ?>"></label>
             <label>Passwort<input type="password" name="password" required autocomplete="current-password"></label>
             <button class="btn primary">Anmelden</button>
+            <button class="btn" type="button" data-passkey="login" data-csrf="<?= h($_SESSION['csrf']) ?>" hidden>Mit Passkey anmelden</button>
             <?php if (!legal_missing()): ?><p class="hint center"><a href="<?= h(url('datenschutz')) ?>">Impressum und Datenschutz</a></p><?php endif ?>
         </form>
     <?php });
@@ -620,13 +622,14 @@ function page_verwaltung(): void
             <?php foreach ($users as $u): ?>
                 <details class="row-details">
                     <summary><span class="grow"><strong><?= h($u['name']) ?></strong> <small><?= h($u['username']) ?></small></span>
-                        <span class="tag"><?= $u['role'] === 'admin' ? 'Administrator' : 'Mitarbeiter' ?></span><?php if (!$u['active']): ?><span class="tag late">Gesperrt</span><?php endif ?>
+                        <span class="tag"><?= $u['role'] === 'admin' ? 'Administrator' : 'Mitarbeiter' ?></span><?php if (!$u['active']): ?><span class="tag late">Gesperrt</span><?php endif ?><?php if (!has_factor($u)): ?><span class="tag soon">Zweiter Faktor fehlt</span><?php endif ?>
                         <small><?= $u['last_login'] ? 'zuletzt ' . h(de_date($u['last_login'])) : 'noch nie angemeldet' ?></small></summary>
                     <form method="post" action="<?= h(url('verwaltung')) ?>" class="form"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $u['id'] ?>">
                         <label>Name<input name="name" required maxlength="80" value="<?= h($u['name']) ?>"></label>
                         <label>Rolle<select name="role"><option value="mitarbeiter">Mitarbeiter</option><option value="admin"<?= $u['role'] === 'admin' ? ' selected' : '' ?>>Administrator</option></select></label>
                         <label>Zugang<select name="active"><option value="1">Aktiv</option><option value="0"<?= $u['active'] ? '' : ' selected' ?>>Gesperrt</option></select></label>
                         <label>Neues Startpasswort<input type="password" name="password" autocomplete="new-password" placeholder="leer = unverändert"></label>
+                        <label>Passkeys und Authenticator-App<select name="faktoren"><option value="">Unverändert</option><option value="weg">Zurücksetzen (Gerät verloren)</option></select></label>
                         <div class="buttons wide"><button class="btn primary" name="aktion" value="benutzer">Speichern</button></div>
                     </form>
                 </details>
@@ -638,7 +641,7 @@ function page_verwaltung(): void
                 <label>Benutzername<input name="username" required maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
                 <label>Rolle<select name="role"><option value="mitarbeiter">Mitarbeiter</option><option value="admin">Administrator</option></select></label>
                 <label>Startpasswort<input type="password" name="password" required minlength="<?= PASSWORD_MIN ?>" autocomplete="new-password"></label>
-                <p class="hint wide">Das Startpasswort muss bei der ersten Anmeldung geändert werden. Mitarbeiter dürfen alles anlegen und bearbeiten, aber nichts löschen.</p>
+                <p class="hint wide">Bei der ersten Anmeldung muss die Person ein eigenes Passwort festlegen und einen Passkey oder eine Authenticator-App einrichten. Mitarbeiter dürfen alles anlegen und bearbeiten, aber nichts löschen.</p>
                 <div class="buttons wide"><button class="btn primary" name="aktion" value="neu">Anlegen</button></div>
             </form></details>
         <h2>Werkstatt</h2>
@@ -690,15 +693,22 @@ function admin_action(string $action): ?string
         if ($id === (int) current_user()['id'] && (!$active || $role !== 'admin')) {
             return 'Sie können sich nicht selbst sperren oder die Administratorrechte entziehen.';
         }
+        if ($id === (int) current_user()['id'] && post('faktoren') === 'weg') {
+            return 'Ihre eigenen Geräte verwalten Sie im Menü unter „Anmeldung & Sicherheit“.';
+        }
         if ($id === (int) current_user()['id'] && $pw !== '') {
             return 'Ihr eigenes Passwort ändern Sie unten im Menü über „Passwort ändern“.';
         }
         q('UPDATE users SET name = ?, role = ?, active = ? WHERE id = ?', [post('name'), $role, $active, $id]);
         if (!$active) {
-            q('UPDATE users SET epoch = epoch + 1 WHERE id = ?', [$id]);
+            reset_factors($id); // Beendet Sitzungen und entfernt nicht mehr benötigte Anmeldedaten
         }
         if ($pw !== '') {
             set_password($id, $pw, true);
+        }
+        if (post('faktoren') === 'weg') {
+            reset_factors($id);
+            audit('Zweiter Faktor zurückgesetzt', 'benutzer', $id);
         }
         audit($pw !== '' ? 'Passwort zurückgesetzt' : 'Geändert', 'benutzer', $id);
         return null;

@@ -4,6 +4,7 @@
 const { chromium, devices } = require('playwright');
 const { spawn } = require('child_process');
 const assert = require('assert');
+const { enroll } = require('./lib');
 const fs = require('fs'), os = require('os'), path = require('path');
 const root = path.join(__dirname, '..', 'server');
 const data = fs.mkdtempSync(path.join(os.tmpdir(), 'wis-mobil-'));
@@ -26,6 +27,9 @@ const php = spawn('php', ['-S', 'localhost:8124', '-t', path.join(root, 'public'
     await p.goto(base);
     await fill({ code: fs.readFileSync(path.join(data, 'einrichtungscode.txt'), 'utf8'), shop: 'Kfz-Meisterbetrieb Hinterwald-Oberkirchen GmbH', name: 'Chef', username: 'chef', password: PW, password2: PW });
     await p.tap('main .btn');
+    await p.waitForSelector('text=Konto absichern');
+    if (shots) await p.screenshot({ path: path.join(shots, 'm-absichern.png'), fullPage: true });
+    await enroll(p);
     await p.waitForSelector('text=Guten Tag');
     assert.equal(await p.evaluate(() => document.activeElement.tagName), 'BODY', 'Tastatur darf nicht von selbst aufgehen');
     const kunde = await add('typ=kunde', { first_name: 'Maximiliane', last_name: 'Schneider-Leutheusser', company: 'Donaudampfschifffahrtsgesellschaft', street: 'Lange Straße 12', zip: '50667', city: 'Köln', mobile: '0171 1234567', email: 'maximiliane.schneider-leutheusser@donaudampfschifffahrt.example', notes: 'Rückruf erst ab 16 Uhr' });
@@ -36,7 +40,7 @@ const php = spawn('php', ['-S', 'localhost:8124', '-t', path.join(root, 'public'
     const reset = await add('typ=reset', { make: 'Mercedes-Benz', model: 'Sprinter', year_from: '2006', year_to: '2018', kind: 'Ölservice', steps: 'Zündung einschalten\nTaste am Lenkrad halten\nZündung ausschalten' });
     console.log('ok  Einrichtung und Erfassung per Handy');
 
-    const pages = { start: '?p=start', kunden: '?p=kunden', kunde, fahrzeug: auto, formular: `?p=formular&typ=fahrzeug&zu=${kid}`, eintrag: '?p=formular&typ=eintrag&zu=1', resets: '?p=resets', reset, tipps: '?p=tipps', tipp, verwaltung: '?p=verwaltung', loeschen: `?p=loeschen&typ=kunde&id=${kid}`, passwort: '?p=passwort', rechtliches: '?p=rechtliches', dokument: '?p=dokument&d=vvt' };
+    const pages = { start: '?p=start', kunden: '?p=kunden', kunde, fahrzeug: auto, formular: `?p=formular&typ=fahrzeug&zu=${kid}`, eintrag: '?p=formular&typ=eintrag&zu=1', resets: '?p=resets', reset, tipps: '?p=tipps', tipp, verwaltung: '?p=verwaltung', loeschen: `?p=loeschen&typ=kunde&id=${kid}`, passwort: '?p=passwort', sicherheit: '?p=sicherheit', rechtliches: '?p=rechtliches', dokument: '?p=dokument&d=vvt' };
     const state = await phone.storageState();
     await Promise.all([['klein', { width: 320, height: 568 }, true], ['handy', { width: 390, height: 844 }, true], ['quer', { width: 844, height: 390 }, true], ['tablet', { width: 768, height: 1024 }, true], ['desktop', { width: 1280, height: 860 }, false]].map(async ([name, size, touch]) => {
       const ctx = await browser.newContext({ viewport: size, hasTouch: touch, isMobile: touch, deviceScaleFactor: 2, storageState: state, locale: 'de-DE' });
@@ -85,7 +89,7 @@ const php = spawn('php', ['-S', 'localhost:8124', '-t', path.join(root, 'public'
     await p.tap('.account .link');
     await p.waitForURL(/p=anmelden/);
     assert.deepEqual(problems, []);
-    console.log('ok  15 Seiten in 5 Größen, Live-Suche, Kontomenü, Abmelden');
+    console.log('ok  16 Seiten in 5 Größen, Live-Suche, Kontomenü, Abmelden');
   } catch (e) {
     failed = true;
     console.error('FEHLER', e.message, [...new Set(problems)].slice(0, 40));
