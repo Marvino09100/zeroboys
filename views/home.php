@@ -16,7 +16,12 @@
     <span class="prog count" data-ids="<?= implode(',', $ids[$m]) ?>" data-text="<?= e(t('done_of')) ?>"><span><?= t('n_entries', ['n' => count($ids[$m])]) ?></span></span>
 <?php require ROOT . '/views/_motif.php'; ?>
   </a></li>
-<?php endforeach; ?>
+<?php endforeach; $m = 'karte'; ?>
+  <li class="c-karte"><a class="poster" href="<?= map_url() ?>">
+    <h2><?= t('map_h1') ?></h2>
+    <span class="count"><?= t('map_poster', ['n' => $spots]) ?></span>
+<?php require ROOT . '/views/_motif.php'; ?>
+  </a></li>
 </ul>
 <section class="split">
   <h2 class="sec"><?= t('newest') ?></h2>

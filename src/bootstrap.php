@@ -144,3 +144,4 @@ require __DIR__ . '/auth.php';
 require __DIR__ . '/mail.php';
 require __DIR__ . '/translator.php';
 require __DIR__ . '/scanner.php';
+require __DIR__ . '/spots.php';

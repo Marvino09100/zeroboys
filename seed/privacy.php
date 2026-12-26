@@ -14,8 +14,11 @@ Dein Fortschritt wird nur in deinem Browser gespeichert (Local Storage) und nich
 Anmeldung per E-Mail
 Wenn du dich anmeldest, speichern wir deine E-Mail-Adresse und die von dir abgehakten Einträge, damit dein Fortschritt auf allen Geräten verfügbar ist. Login-Links gelten 15 Minuten. Nach der Anmeldung wird ein technisch notwendiges Cookie (zb_session) für 30 Tage gesetzt. Zum Schutz vor Missbrauch wird bei der Anforderung eines Links ein Hash deiner IP-Adresse und deiner E-Mail-Adresse für etwa eine Stunde zur Begrenzung der Anfragen verwendet. Er wird bei der nächsten Anforderung eines Links gelöscht. [Mail-Anbieter eintragen]
 
+Orte auf der Karte
+Trägst du einen Ort ein, speichern wir Art, Name, Beschreibung, Position und Zeitpunkt zusammen mit deinem Konto. Nach der Prüfung ist der Ort für alle sichtbar, deine E-Mail-Adresse sieht nur der Betreiber. Eigene Orte kannst du auf der Karte jederzeit löschen.
+
 Konto löschen
-Unter „Konto“ kannst du dein Konto jederzeit selbst löschen. E-Mail-Adresse und Fortschritt werden dabei sofort entfernt.
+Unter „Konto“ kannst du dein Konto jederzeit selbst löschen. E-Mail-Adresse, Fortschritt und noch nicht freigeschaltete Orte werden dabei sofort entfernt. Freigeschaltete Orte bleiben ohne Bezug zu dir bestehen.
 
 Keine Analyse, keine Werbung
 Diese Website nutzt keine Analysedienste und lädt keine Inhalte von Drittanbietern. Schriften liegen auf dem eigenen Server.

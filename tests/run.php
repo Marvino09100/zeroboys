@@ -72,6 +72,24 @@ for ($i = 0; $i < 8; $i++) {
 }
 check('Höchstens 4 Mails pro Stunde und Adresse', substr_count(file_get_contents("$dir/mail"), 'To:') === 4);
 
+// Karte
+$places = require ROOT . '/seed/places.php';
+check('Alle Orte liegen auf der Karte', count($places) === 143 && !array_filter($places, fn($p) => map_point($p[1], $p[2]) === null));
+$titles = array_column($all, 'title');
+check('Positionen gehören zu Einträgen', !array_diff(array_keys(require ROOT . '/seed/positions.php'), $titles));
+check('Nächster Ort stimmt', near_place(8.3, 7.4) === 'Dalton Island' && near_place(2.6, 4.45) === 'Port Gellhorn');
+$good = ['kind' => 'geld', 'title' => 'Koffer', 'body' => 'Unter der Brücke im Wasser.', 'x' => 5.5, 'y' => 8.8];
+check('Gültiger Ort wird angenommen', check_spot($good)[1] === '');
+foreach (['kind' => 'x', 'title' => 'ab', 'body' => 'kurz', 'x' => 9.5, 'y' => 'NAN'] as $k => $v) {
+    check("Ungültiger Ort wird abgelehnt: $k", check_spot([$k => $v] + $good)[1] !== '');
+}
+$uid = (int) q("SELECT id FROM users WHERE email = 'spieler@test.example'")->fetchColumn();
+foreach (['offen', 'online'] as $st) {
+    q("INSERT INTO spots (user_id, kind, title, body, x, y, lang, status, created_at) VALUES (?, 'geld', ?, 'Text', 1, 1, 'de', ?, ?)", [$uid, $st, $st, now()]);
+}
+$seen = fn($u) => array_column(array_filter(map_spots($u), fn($s) => $s['id'][0] === 's'), 'title');
+check('Ungeprüfte Orte sieht nur, wer sie eingetragen hat', $seen(null) === ['online'] && $seen(['id' => $uid]) === ['offen', 'online']);
+
 // Übersetzer gegen einen nachgestellten Dienst
 file_put_contents("$dir/mock.php", <<<'P'
 <?php $in = json_decode(file_get_contents('php://input'), true);

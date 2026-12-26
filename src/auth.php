@@ -33,7 +33,7 @@ function current_user(): ?array
 }
 
 /** Verschickt den Login-Link. Wirft nur bei Versandfehlern; zu viele Anfragen werden still verworfen. */
-function request_login(string $email, string $lang): void
+function request_login(string $email, string $lang, string $next = ''): void
 {
     if (config('base_url') === '') {
         // Ohne feste Adresse könnte ein gefälschter Host-Header den Link umlenken.
@@ -55,7 +55,7 @@ function request_login(string $email, string $lang): void
     $token = bin2hex(random_bytes(32));
     q('INSERT INTO login_tokens VALUES (?, ?, ?, ?)', [hash('sha256', $token), $email, $lang, $now + TOKEN_TTL]);
     send_mail($email, t('mail_subject', ['site' => config('site_name')], $lang),
-        t('mail_body', ['site' => config('site_name'), 'link' => base_url() . url("/login/$token", $lang)], $lang));
+        t('mail_body', ['site' => config('site_name'), 'link' => base_url() . url("/login/$token", $lang) . ($next !== '' ? "?next=$next" : '')], $lang));
 }
 
 function token_valid(string $token): bool

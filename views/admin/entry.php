@@ -9,6 +9,7 @@
   <label for="category">Kategorie</label><select id="category" name="category"><?php foreach (CATEGORIES as $k): ?><option value="<?= $k ?>"<?= $k === $en['category'] ? ' selected' : '' ?>><?= e(cat($k, 'de')['name']) ?></option><?php endforeach; ?></select>
   <label for="body">Beschreibung</label><textarea id="body" name="body" rows="7" required><?= e($en['body']) ?></textarea>
   <label for="location">Fundort</label><input id="location" name="location" value="<?= e($en['location']) ?>">
+<?php $px = $en['x']; $py = $en['y']; require ROOT . '/views/admin/_picker.php'; ?>
   <label for="unlock">Freischalten</label><input id="unlock" name="unlock" value="<?= e($en['unlock']) ?>">
   <label for="code">Code</label><input id="code" name="code" value="<?= e($en['code']) ?>" aria-describedby="codehint"><small id="codehint">Cheats: U = hoch, D = runter, L = links, R = rechts, zum Beispiel URDL. Tresore: nur Ziffern.</small>
   <label for="trust">Beleglage</label><select id="trust" name="trust"><?php foreach (TRUST as $k): ?><option value="<?= $k ?>"<?= $k === $en['trust'] ? ' selected' : '' ?>><?= t("trust_$k") ?></option><?php endforeach; ?></select>

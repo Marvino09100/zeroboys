@@ -14,6 +14,7 @@
 <?php endif; endforeach; ?>
   <dl>
 <?php if ($en['location'] !== ''): ?>    <div><dt><?= t('where') ?></dt><dd><?= e($en['location']) ?></dd></div>
+<?php endif; if ($en['x'] !== null && in_array($m, KINDS, true)): ?>    <div><dt><?= t('map_nav') ?></dt><dd><a href="<?= map_url() ?>#e<?= $en['id'] ?>"><?= t('map_show') ?></a></dd></div>
 <?php endif; if ($en['unlock'] !== ''): ?>    <div><dt><?= t('unlock') ?></dt><dd><?= e($en['unlock']) ?></dd></div>
 <?php endif; ?>
   </dl>

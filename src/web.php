@@ -65,6 +65,9 @@ function dispatch(): void
         case '/cron':
             cron();
             return;
+        case '/api/spots':
+            api_spots($method);
+            return;
         case '/api/progress':
             api_progress($method);
             return;
@@ -86,6 +89,8 @@ function dispatch(): void
     $seg = explode('/', trim($path, '/'));
     if ($path === '/') {
         page_home();
+    } elseif ($path === '/' . t('map_slug')) {
+        page_map();
     } elseif ($path === '/search') {
         page_search();
     } elseif ($seg[0] === 'login' && count($seg) <= 2) {
@@ -113,6 +118,7 @@ function page_home(): void
     }
     render('home', [
         'title' => t('home_title'), 'desc' => t('home_desc'), 'ids' => $ids,
+        'spots' => count(map_spots(null)),
         'newest' => entries('1', [], 'e.created_at DESC, e.id LIMIT 6'),
         'alts' => alternates(fn($l) => url('/', $l)),
         'jsonld' => [['@context' => 'https://schema.org', '@type' => 'WebSite', 'name' => config('site_name'),
@@ -177,11 +183,13 @@ function page_search(): void
 function page_login(string $method, ?string $token): void
 {
     header('X-Robots-Tag: noindex');
-    $base = ['noindex' => true, 'switch' => alternates(fn($l) => url('/login', $l))];
+    // Wer von der Karte kommt, landet nach der Anmeldung wieder dort.
+    $next = ($_GET['next'] ?? '') === 'map' || post('next') === 'map' ? 'map' : '';
+    $base = ['noindex' => true, 'next' => $next, 'switch' => alternates(fn($l) => url('/login', $l) . ($next ? '?next=map' : ''))];
     if ($token !== null) {
         // Der Link allein meldet noch nicht an: Virenscanner in Postfächern rufen Links vorab auf und würden ihn verbrauchen.
         if ($method === 'POST' && ($email = redeem_token($token)) !== null) {
-            redirect(in_array($email, admin_emails(), true) ? '/admin' : url('/'));
+            redirect($next ? map_url() . '?add=1' : (in_array($email, admin_emails(), true) ? '/admin' : url('/')));
         }
         $ok = $method === 'GET' && token_valid($token);
         http_response_code($ok ? 200 : 410);
@@ -189,7 +197,7 @@ function page_login(string $method, ?string $token): void
         return;
     }
     if (current_user()) {
-        redirect(url('/account'));
+        redirect($next ? map_url() . '?add=1' : url('/account'));
     }
     if ($method === 'POST') {
         $email = strtolower(post('email'));
@@ -199,7 +207,7 @@ function page_login(string $method, ?string $token): void
             return;
         }
         try {
-            request_login($email, lang());
+            request_login($email, lang(), $next);
         } catch (Throwable $e) {
             error_log('Login-Mail: ' . $e->getMessage());
             http_response_code(503);
@@ -220,6 +228,7 @@ function page_account(string $method): void
     }
     if ($method === 'POST') {
         if (post('do') === 'delete') {
+            q("DELETE FROM spots WHERE user_id = ? AND status <> 'online'", [$user['id']]);
             q('DELETE FROM users WHERE id = ?', [$user['id']]);
         }
         logout();
@@ -263,7 +272,7 @@ function api_progress(string $method): void
 function sitemap(): void
 {
     header('Content-Type: application/xml; charset=utf-8');
-    $groups = [[alternates(fn($l) => url('/', $l)), null]];
+    $groups = [[alternates(fn($l) => url('/', $l)), null], [alternates(fn($l) => map_url($l)), null]];
     foreach (CATEGORIES as $c) {
         $last = q('SELECT MAX(updated_at) FROM entries WHERE published = 1 AND category = ?', [$c])->fetchColumn();
         if ($last) {

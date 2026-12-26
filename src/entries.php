@@ -11,6 +11,9 @@ function save_entry(array $in, ?int $id = null, ?PDO $pdo = null): int
         'trust' => $in['trust'] ?? 'einzeln', 'missable' => (int) ($in['missable'] ?? 0),
         'sources' => $in['sources'] ?? '', 'published' => (int) ($in['published'] ?? 1), 'updated_at' => now(),
     ];
+    if (array_key_exists('x', $in)) {
+        $v += ['x' => $in['x'], 'y' => $in['y']];
+    }
     $base = $slug = slugify($in['title']);
     if ($id !== null) {
         $st = $pdo->prepare('SELECT slug FROM entries WHERE id = ?');
@@ -77,7 +80,7 @@ function entries(string $where = '1', array $args = [], string $order = 'e.id', 
         return q("SELECT e.* FROM entries e WHERE e.published = 1 AND ($where) ORDER BY $order", $args)->fetchAll();
     }
     return q("SELECT * FROM (SELECT e.id, e.category, t.slug, t.title, t.body, t.location, e.code, t.unlock, e.trust,
-            e.missable, e.sources, e.published, e.created_at, e.updated_at
+            e.missable, e.sources, e.published, e.created_at, e.updated_at, e.x, e.y
         FROM entries e JOIN translations t ON t.entry_id = e.id AND t.lang = '$lang' WHERE e.published = 1) e
         WHERE ($where) ORDER BY $order", $args)->fetchAll();
 }

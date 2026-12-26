@@ -31,13 +31,15 @@ $v = fn(string $f) => "/assets/$f?v=" . filemtime(ROOT . "/public/assets/$f");
 <link rel="stylesheet" href="<?= $v('style.css') ?>">
 <link rel="alternate" type="application/rss+xml" title="RSS" href="/feed.xml">
 <script src="<?= $v('app.js') ?>" defer></script>
-<?php foreach ($jsonld ?? [] as $j): ?><script type="application/ld+json"><?= json_encode($j, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?></script>
+<?php if (!empty($map)): ?><script src="<?= $v('map.js') ?>" defer></script>
+<?php endif; ?><?php foreach ($jsonld ?? [] as $j): ?><script type="application/ld+json"><?= json_encode($j, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?></script>
 <?php endforeach; ?></head>
 <body<?= $user ? ' data-user' : '' ?>>
 <a class="skip" href="#main"><?= t('skip') ?></a>
 <header class="head"><div class="bar">
   <a class="brand" href="<?= url('/') ?>"><?= e(config('site_name')) ?></a>
   <nav class="cats" aria-label="<?= t('categories') ?>"><ul>
+    <li><a href="<?= map_url() ?>"<?= !empty($map) ? ' aria-current="page"' : '' ?>><?= t('map_nav') ?></a></li>
 <?php foreach (CATEGORIES as $k): ?>    <li><a href="<?= cat_url($k) ?>"<?= ($c ?? $en['category'] ?? '') === $k ? ' aria-current="true"' : '' ?>><?= e(cat($k)['name']) ?></a></li>
 <?php endforeach; ?>  </ul></nav>
   <div class="tools">

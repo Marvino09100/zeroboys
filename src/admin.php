@@ -44,6 +44,10 @@ function admin_dispatch(string $method, string $path): void
         admin_view('entries', 'Einträge', ['rows' => q('SELECT * FROM entries ORDER BY category, id')->fetchAll(), 'missing' => count(missing_translations())]);
     } elseif (preg_match('~^entry/(new|\d+)$~', $page, $m)) {
         admin_entry($post, $m[1] === 'new' ? null : (int) $m[1]);
+    } elseif ($page === 'spots') {
+        admin_spots();
+    } elseif (preg_match('~^spot/(\d+)$~', $page, $m)) {
+        admin_spot($post, (int) $m[1]);
     } elseif ($page === 'sources') {
         admin_sources($post);
     } elseif ($page === 'settings') {
@@ -70,6 +74,7 @@ function admin_view(string $view, string $title, array $vars): void
         $warn[] = 'Das Impressum ist leer. Trag es unter Rechtstexte ein, bevor die Seite online geht.';
     }
     render("admin/$view", $vars + ['title' => $title, 'flash' => flash(), 'warn' => $warn,
+        'openSpots' => (int) q("SELECT COUNT(*) FROM spots WHERE status = 'offen'")->fetchColumn(),
         'open' => (int) q("SELECT COUNT(*) FROM suggestions WHERE status = 'offen'")->fetchColumn()], 'admin/layout');
 }
 
@@ -117,6 +122,7 @@ function admin_entry(bool $post, ?int $id): void
             $in[$k] = post($k);
         }
         $in['code'] = strtoupper((string) preg_replace('/[\s,]+/', '', post('code')));
+        [$in['x'], $in['y']] = map_point(post('x'), post('y')) ?? [null, null];
         $in['missable'] = (int) (post('missable') === '1');
         $in['published'] = (int) (post('published') === '1');
         if ($in['title'] === '' || mb_strlen($in['title']) > 120) {
@@ -153,7 +159,7 @@ function admin_entry(bool $post, ?int $id): void
         $en = $in + ['id' => $id];
     }
     $en ??= ['id' => null, 'category' => $sug['category'] ?? 'easter-eggs', 'title' => '', 'body' => '', 'location' => '', 'code' => '',
-        'unlock' => '', 'trust' => 'einzeln', 'missable' => 0, 'published' => 1, 'sources' => $sug['url'] ?? ''];
+        'unlock' => '', 'trust' => 'einzeln', 'missable' => 0, 'published' => 1, 'x' => null, 'y' => null, 'sources' => $sug['url'] ?? ''];
     $tr = [];
     if ($id && !$errors) {
         foreach (array_diff(languages(), ['de']) as $l) {
@@ -163,7 +169,7 @@ function admin_entry(bool $post, ?int $id): void
         }
     }
     admin_view('entry', $id ? 'Eintrag bearbeiten' : ($sug ? 'Vorschlag freischalten' : 'Neuer Eintrag'),
-        ['en' => $en, 'sug' => $sug, 'errors' => $errors, 'tr' => $tr]);
+        ['en' => $en, 'map' => true, 'sug' => $sug, 'errors' => $errors, 'tr' => $tr]);
 }
 
 function admin_sources(bool $post): void

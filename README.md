@@ -35,6 +35,8 @@ Prüfen, dass `https://domain/config.php` und `https://domain/data/site.sqlite` 
 
 - **Suche nach Neuem:** `bin/scan.php` liest die Feeds unter „Quellen“, filtert nach GTA 6 und Thema, entfernt Doppeltes und legt
   Vorschläge an. Online geht nichts ohne Freischaltung.
+- **Karte:** `/karte`, selbst gezeichnet in `public/assets/map.js`. Ortsnamen und Raster stehen in `seed/places.php`. Einträge erscheinen
+  dort, sobald sie im Adminbereich eine Position haben. Angemeldete Nutzer tragen eigene Orte ein, freigeschaltet wird unter „Orte“.
 - **Anmeldung:** nur per Link. Er gilt 15 Minuten und einmal. Admin ist, wer in `admin_email` steht.
 - **Sprachen:** Deutsch ist die Ausgangssprache, Englisch liegt bei. Spanisch und Französisch sind für die Oberfläche fertig.
   Mit `openai_key` und `'languages' => 'de,en,es,fr'` übersetzt der Cronjob alle fehlenden Einträge. Weitere Sprache: `lang/en.php`
