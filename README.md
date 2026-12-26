@@ -15,6 +15,7 @@ Webanwendung für Kfz-Werkstätten mit Windows-Desktopanwendung. Beide arbeiten 
 - `server/`: Webanwendung in PHP ab 8.1 mit SQLite, ohne weitere Pakete
 - `desktop/`: Windows-Anwendung (Electron)
 - `tests/e2e.js`: automatischer Test aller Abläufe
+- `tests/mobile.js`: Test der Handy- und Tabletansicht
 
 Installation: **[docs/INSTALLATION.md](docs/INSTALLATION.md)**
 

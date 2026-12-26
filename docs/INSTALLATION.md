@@ -43,6 +43,15 @@ Der Befehl gibt ein neues Startpasswort aus. Passen Sie `8.3` an Ihre PHP-Versio
 
 Die Anwendung speichert keine Kundendaten auf dem PC und braucht eine Verbindung zum Server.
 
+## 3. Handy und Tablet
+
+Eine App aus dem Store ist nicht nötig. Öffnen Sie die Serveradresse im Browser und legen Sie sie auf den Startbildschirm:
+
+- **iPhone / iPad (Safari):** *Teilen → Zum Home-Bildschirm*
+- **Android (Chrome):** *Menü (⋮) → Zum Startbildschirm hinzufügen* oder *App installieren*
+
+Danach startet das System wie eine App. Sichern Sie Geräte mit Kundenzugriff mit einer Displaysperre. Geht ein Gerät verloren, setzen Sie unter *Verwaltung* ein neues Startpasswort für die Person. Das meldet sie auf allen Geräten ab.
+
 ## Datensicherheit
 
 Eingebaut:

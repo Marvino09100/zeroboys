@@ -44,3 +44,10 @@ window.addEventListener('pageshow', () => document.querySelectorAll('form[data-s
 
 document.querySelectorAll('[data-print]').forEach((b) => b.addEventListener('click', () => window.print()));
 document.querySelector('[aria-invalid]')?.focus();
+
+// Suchfeld nur am PC vorwählen. Am Handy würde sonst sofort die Tastatur aufgehen.
+if (matchMedia('(pointer: fine)').matches) document.querySelector('[data-focus]')?.focus();
+
+// Kontomenü beim Tippen daneben schließen.
+const account = document.querySelector('.account');
+document.addEventListener('click', (e) => { if (account?.open && !account.contains(e.target)) account.open = false; });

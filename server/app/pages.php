@@ -23,7 +23,7 @@ function page_start(): void
         <h1>Guten Tag, <?= h(current_user()['name']) ?></h1>
         <form class="search big" method="get" action="" role="search">
             <input type="hidden" name="p" value="kunden">
-            <input type="search" name="q" placeholder="Kunde suchen: Name, Kennzeichen, Hersteller …" aria-label="Kunde suchen" autofocus autocomplete="off" maxlength="200">
+            <input type="search" name="q" placeholder="Kunde suchen: Name, Kennzeichen, Hersteller …" aria-label="Kunde suchen" data-focus autocomplete="off" maxlength="200" enterkeyhint="search" autocapitalize="none">
             <button class="btn primary">Suchen</button>
         </form>
         <div class="tiles">
@@ -325,7 +325,7 @@ function field(string $name, array $f, string $value, ?string $error): void
             'vin' => 'type="text" autocomplete="off" spellcheck="false"',
             default => 'type="' . $type . '" autocomplete="off"',
         };
-        echo "<input $attr $html" . (in_array($type, ['date', 'month'], true) ? '' : ' maxlength="' . ($type === 'number' ? $max + 2 : $max) . '"') . (!empty($o['upper']) ? ' class="upper"' : '') . ' value="' . h($value) . '">';
+        echo "<input $attr $html" . (in_array($type, ['date', 'month'], true) ? '' : ' maxlength="' . ($type === 'number' ? $max + 2 : $max) . '"') . (!empty($o['upper']) ? ' class="upper" autocapitalize="characters"' : '') . ' value="' . h($value) . '">';
     }
     if ($error) {
         echo '<p class="error" id="e-' . $name . '">' . h($error) . '</p>';
@@ -394,7 +394,7 @@ function page_formular(): void
                 field($name, $f, $data[$name], $err[$name] ?? null);
             } ?>
             <datalist id="hersteller"><?php foreach (MAKES as $m): ?><option value="<?= h($m) ?>"></option><?php endforeach ?></datalist>
-            <div class="buttons wide"><button class="btn primary">Speichern</button><a class="btn" href="<?= h($back) ?>" data-discard>Abbrechen</a></div>
+            <div class="buttons wide save"><button class="btn primary">Speichern</button><a class="btn" href="<?= h($back) ?>" data-discard>Abbrechen</a></div>
         </form>
     <?php }, ['tipp' => 'tipps', 'reset' => 'resets'][$typ] ?? 'kunden');
 }
@@ -501,11 +501,11 @@ function page_einrichtung(): void
             <h1>Willkommen</h1><p>Richten Sie einmalig das System und Ihr Administratorkonto ein.</p>
             <?php if ($err): ?><p class="flash bad" role="alert"><?= h($err) ?></p><?php endif ?>
             <?= csrf_field() ?>
-            <label>Einrichtungscode<input name="code" required autocomplete="off" value="<?= h(post('code')) ?>"></label>
+            <label>Einrichtungscode<input name="code" required autocomplete="off" autocapitalize="characters" spellcheck="false" value="<?= h(post('code')) ?>"></label>
             <p class="hint">Der Code steht auf dem Server in der Datei <code>data/einrichtungscode.txt</code>. Sie öffnen sie im Plesk-Dateimanager.</p>
             <label>Name der Werkstatt<input name="shop" required maxlength="60" value="<?= h(post('shop')) ?>"></label>
             <label>Ihr Name<input name="name" required maxlength="80" value="<?= h(post('name')) ?>"></label>
-            <label>Benutzername<input name="username" required maxlength="40" autocomplete="username" value="<?= h(post('username')) ?>"></label>
+            <label>Benutzername<input name="username" required maxlength="40" autocomplete="username" autocapitalize="none" spellcheck="false" value="<?= h(post('username')) ?>"></label>
             <label>Passwort<input type="password" name="password" required minlength="<?= PASSWORD_MIN ?>" autocomplete="new-password"></label>
             <label>Passwort wiederholen<input type="password" name="password2" required autocomplete="new-password"></label>
             <button class="btn primary">Einrichten</button>
@@ -531,7 +531,7 @@ function page_anmelden(): void
             <img src="assets/icon.png" alt="" width="64" height="64"><h1><?= h(setting('shop', 'Werkstatt')) ?></h1>
             <?php if ($err): ?><p class="flash bad" role="alert"><?= h($err) ?></p><?php endif ?>
             <?= csrf_field() ?>
-            <label>Benutzername<input name="username" required autofocus autocomplete="username" value="<?= h(post('username')) ?>"></label>
+            <label>Benutzername<input name="username" required autofocus autocomplete="username" autocapitalize="none" spellcheck="false" value="<?= h(post('username')) ?>"></label>
             <label>Passwort<input type="password" name="password" required autocomplete="current-password"></label>
             <button class="btn primary">Anmelden</button>
         </form>
@@ -577,7 +577,7 @@ function page_passwort(): void
             <h1>Passwort ändern</h1>
             <?php if ($u['must_change']): ?><p>Bitte legen Sie vor der ersten Nutzung ein eigenes Passwort fest.</p><?php endif ?>
             <?php if ($err): ?><p class="flash bad" role="alert"><?= h($err) ?></p><?php endif ?>
-            <?= csrf_field() ?><input type="hidden" name="username" autocomplete="username" value="<?= h($u['username']) ?>">
+            <?= csrf_field() ?><input type="hidden" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" value="<?= h($u['username']) ?>">
             <label>Bisheriges Passwort<input type="password" name="old" required autocomplete="current-password"></label>
             <label>Neues Passwort<input type="password" name="password" required minlength="<?= PASSWORD_MIN ?>" autocomplete="new-password"></label>
             <p class="hint">Mindestens <?= PASSWORD_MIN ?> Zeichen. Gut geeignet sind mehrere zufällige Wörter.</p>
@@ -632,7 +632,7 @@ function page_verwaltung(): void
         <details class="card"><summary><strong>+ Neuer Mitarbeiter</strong></summary>
             <form method="post" action="<?= h(url('verwaltung')) ?>" class="form"><?= csrf_field() ?>
                 <label>Name<input name="name" required maxlength="80"></label>
-                <label>Benutzername<input name="username" required maxlength="40" autocomplete="off"></label>
+                <label>Benutzername<input name="username" required maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
                 <label>Rolle<select name="role"><option value="mitarbeiter">Mitarbeiter</option><option value="admin">Administrator</option></select></label>
                 <label>Startpasswort<input type="password" name="password" required minlength="<?= PASSWORD_MIN ?>" autocomplete="new-password"></label>
                 <p class="hint wide">Das Startpasswort muss bei der ersten Anmeldung geändert werden. Mitarbeiter dürfen alles anlegen und bearbeiten, aber nichts löschen.</p>
@@ -650,7 +650,7 @@ function page_verwaltung(): void
             <p class="hint">Die Datei enthält alle Kundendaten. Bewahren Sie sie verschlüsselt oder unter Verschluss auf.</p>
         </section>
         <h2>Protokoll</h2>
-        <div class="card scroll"><table><thead><tr><th>Zeit</th><th>Benutzer</th><th>Vorgang</th><th>Bereich</th><th>Nr.</th></tr></thead><tbody>
+        <div class="card scroll"><table class="log"><thead><tr><th>Zeit</th><th>Benutzer</th><th>Vorgang</th><th>Bereich</th><th>Nr.</th></tr></thead><tbody>
             <?php foreach ($log as $a): ?><tr><td><?= h(de_date($a['at'])) ?></td><td><?= h($a['name'] ?? '–') ?></td><td><?= h($a['action']) ?></td><td><?= h(ucfirst($a['entity'])) ?></td><td><?= h($a['entity_id']) ?></td></tr><?php endforeach ?>
         </tbody></table></div>
     <?php }, 'verwaltung');

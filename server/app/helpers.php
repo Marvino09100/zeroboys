@@ -140,7 +140,7 @@ function search_box(string $page, string $q, string $placeholder): void
 { ?>
     <form class="search" method="get" action="" role="search" data-live="#treffer">
         <input type="hidden" name="p" value="<?= h($page) ?>">
-        <input type="search" name="q" value="<?= h($q) ?>" placeholder="<?= h($placeholder) ?>" aria-label="Suche" autocomplete="off" maxlength="200">
+        <input type="search" name="q" value="<?= h($q) ?>" placeholder="<?= h($placeholder) ?>" aria-label="Suche" autocomplete="off" maxlength="200" enterkeyhint="search" autocapitalize="none">
         <button class="btn">Suchen</button>
     </form>
 <?php }
@@ -157,7 +157,8 @@ function details(array $pairs): void
     echo '<dl class="details">';
     foreach ($pairs as $label => $html) {
         if ($html !== '' && $html !== null) {
-            echo '<div><dt>' . h($label) . '</dt><dd>' . $html . '</dd></div>';
+            $long = mb_strlen(html_entity_decode(strip_tags($html))) > 16; // am Handy über die volle Breite
+            echo '<div' . ($long ? ' class="long"' : '') . '><dt>' . h($label) . '</dt><dd>' . $html . '</dd></div>';
         }
     }
     echo '</dl>';
@@ -170,6 +171,20 @@ function crumbs(array $items): void
         echo $url ? '<a href="' . h($url) . '">' . h($label) . '</a><span aria-hidden="true">/</span>' : '<span>' . h($label) . '</span>';
     }
     echo '</nav>';
+}
+
+/** Schlichte Symbole für das Menü, vor allem für die Handy-Navigation. */
+function icon(string $name): string
+{
+    $d = [
+        'start' => 'M3 11l9-8 9 8M5 9.5V21h5v-6h4v6h5V9.5',
+        'kunden' => 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4.5 3.5-6.5 8-6.5s8 2 8 6.5',
+        'resets' => 'M20 11a8 8 0 1 0-2.3 6.5M20 4v7h-7',
+        'tipps' => 'M9 18h6M10 21.5h4M12 2.5a6.5 6.5 0 0 0-3.8 11.8c.6.5.8 1 .8 1.7h6c0-.7.2-1.2.8-1.7A6.5 6.5 0 0 0 12 2.5z',
+        'verwaltung' => 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM9 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
+        'konto' => 'M12 21.5a9.5 9.5 0 1 0 0-19 9.5 9.5 0 0 0 0 19zM12 12.5a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM6 19c1-3 3.3-4 6-4s5 1 6 4',
+    ][$name];
+    return '<svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' . $d . '"/></svg>';
 }
 
 function asset(string $f): string
@@ -192,7 +207,11 @@ function render(string $title, callable $body, string $active = ''): void
 <html lang="de">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#17303b">
+    <meta name="format-detection" content="telephone=no">
+    <meta name="apple-mobile-web-app-title" content="Werkstatt">
+    <link rel="apple-touch-icon" href="assets/icon-180.png">
     <meta name="robots" content="noindex, nofollow">
     <title><?= h($title) ?> · <?= h($shop) ?></title>
     <link rel="stylesheet" href="<?= h(asset('app.css')) ?>">
@@ -207,13 +226,21 @@ function render(string $title, callable $body, string $active = ''): void
         <a class="brand" href="<?= h(url('start')) ?>"><img src="assets/icon.png" alt="" width="36" height="36"><span><?= h($shop) ?></span></a>
         <nav aria-label="Hauptmenü">
             <?php foreach ($nav as $p => $label): ?>
-                <a href="<?= h(url($p)) ?>"<?= $p === $active ? ' aria-current="page"' : '' ?>><?= h($label) ?></a>
+                <a href="<?= h(url($p)) ?>"<?= $p === $active ? ' aria-current="page"' : '' ?>><?= icon($p) ?><span><?= h($label) ?></span></a>
             <?php endforeach ?>
         </nav>
         <div class="user">
             <strong><?= h($u['name']) ?></strong><a href="<?= h(url('passwort')) ?>"><u>Passwort ändern</u></a>
             <form method="post" action="<?= h(url('abmelden')) ?>"><?= csrf_field() ?><button class="link">Abmelden</button></form>
         </div>
+        <details class="account">
+            <summary aria-label="Konto"><?= icon('konto') ?></summary>
+            <div>
+                <strong><?= h($u['name']) ?></strong>
+                <a href="<?= h(url('passwort')) ?>">Passwort ändern</a>
+                <form method="post" action="<?= h(url('abmelden')) ?>"><?= csrf_field() ?><button class="link">Abmelden</button></form>
+            </div>
+        </details>
     </header>
 <?php endif ?>
 <main id="inhalt">
