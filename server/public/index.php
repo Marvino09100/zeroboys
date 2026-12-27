@@ -18,7 +18,7 @@ foreach (['pdo_sqlite', 'mbstring', 'ctype', 'openssl'] as $ext) {
         exit("Die PHP-Erweiterung $ext fehlt. Bitte in Plesk aktivieren.");
     }
 }
-foreach (['db', 'auth', 'mfa', 'qr', 'helpers', 'calendar', 'entities', 'pages', 'legal'] as $f) {
+foreach (['db', 'auth', 'mfa', 'qr', 'helpers', 'calendar', 'entities', 'pages', 'legal', 'tv'] as $f) {
     require dirname(__DIR__) . "/app/$f.php";
 }
 
@@ -48,6 +48,12 @@ try {
         exit('Unsichere Einstellung: Der Dokumentenstamm muss in Plesk auf den Ordner "public" zeigen. Das System bleibt bis dahin gesperrt.');
     }
 
+    // Der Fernseher fragt ständig nach. Er bekommt deshalb keine Sitzung, nur sein eigenes Geheimnis.
+    if (get('p') === 'tv' && $_SERVER['REQUEST_METHOD'] === 'GET') {
+        page_tv();
+        exit;
+    }
+
     start_session();
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && !hash_equals($_SESSION['csrf'], post('csrf'))) {
         fail(403, 'Die Seite war zu lange geöffnet oder Sie wurden abgemeldet. Bitte laden Sie sie neu und versuchen Sie es noch einmal.');
@@ -61,6 +67,9 @@ try {
         $page = 'start';
     }
     if (!$user && !in_array($page, ['einrichtung', 'anmelden', 'bestaetigen', 'passkey', 'abmelden', 'datenschutz'], true)) {
+        if ($page === 'koppeln' || $page === 'fernseher') {
+            $_SESSION['next'] = url($page, array_filter(['id' => get_id(), 'c' => mb_substr(get('c'), 0, 20)])); // Nach der Anmeldung dort weitermachen
+        }
         redirect(url('anmelden'));
     }
     if ($user && $user['must_change'] && !in_array($page, ['passwort', 'abmelden'], true)) {
@@ -69,6 +78,12 @@ try {
     // Ohne Passkey oder Authenticator-App bleibt alles außer der Einrichtung gesperrt.
     if ($user && !$user['must_change'] && !account_ready($user) && !in_array($page, ['sicherheit', 'passkey', 'passwort', 'abmelden'], true)) {
         redirect(url('sicherheit'));
+    }
+
+    if ($user && $page === 'start' && isset($_SESSION['next'])) {
+        $next = $_SESSION['next'];
+        unset($_SESSION['next']);
+        redirect($next);
     }
 
     match ($page) {
@@ -88,6 +103,8 @@ try {
         'formular' => page_formular(),
         'loeschen' => page_loeschen(),
         'datenauskunft' => page_datenauskunft(),
+        'fernseher' => page_fernseher(),
+        'koppeln' => page_koppeln(),
         'verwaltung' => page_verwaltung(),
         'backup' => page_backup(),
         'rechtliches' => page_rechtliches(),

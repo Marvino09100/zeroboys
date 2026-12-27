@@ -141,6 +141,12 @@ function page_termin(): void
 {
     $a = row(APPOINTMENT_SQL . ' WHERE a.id = ?', [get_id()]) ?? fail(404, 'Dieser Termin existiert nicht oder wurde gelöscht.');
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        if (in_array(post('aktion'), ['haken', 'punkte', 'punktweg'], true)) {
+            if ($err = checklist_action(post('aktion'), (int) $a['id'])) {
+                flash($err, 'bad');
+            }
+            redirect(url('termin', ['id' => $a['id']]) . '#checkliste');
+        }
         $status = post('status');
         if (!in_array($status, entity('termin')['fields']['status'][3]['options'], true)) {
             fail(422, 'Unbekannter Status.');
@@ -153,7 +159,7 @@ function page_termin(): void
     render($a['title'], function () use ($a) {
         $tel = fn (?string $n) => $n ? '<a href="tel:' . h(preg_replace('/[^0-9+]/', '', $n)) . '">' . h($n) . '</a>' : '';
         crumbs(['Termine' => url('termine', ['d' => $a['date']]), $a['title'] => null]); ?>
-        <div class="head"><h1><?= h($a['title']) ?> <?= status_tag($a) ?></h1><?php actions('termin', $a) ?></div>
+        <div class="head"><h1><?= h($a['title']) ?> <?= status_tag($a) ?></h1><?php cast_button('termin', (int) $a['id']); actions('termin', $a) ?></div>
         <section class="card">
             <?php details([
                 'Tag' => h(weekday($a['date']) . ', ' . de_date($a['date'])),
@@ -172,6 +178,7 @@ function page_termin(): void
             <?php endforeach ?>
         </div>
         <?php if (!$a['customer_id']): ?><p class="hint">Noch kein Kunde zugeordnet. Legen Sie den Kunden an und wählen Sie ihn danach hier über „Bearbeiten“ aus.</p><?php endif;
+        checklist_section($a);
         echo meta_line($a);
     }, 'termine');
 }

@@ -115,6 +115,65 @@ document.querySelectorAll('[data-pick]').forEach((box) => {
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); list.querySelector('button')?.click(); } });
 });
 
+// Fernbedienung: Knöpfe wirken ohne Neuladen. Nachgeladen wird nur nach einer Aktion, damit die automatische Abmeldung greift.
+const remote = document.querySelector('[data-remote]');
+if (remote) {
+  let timer, tries = 0;
+  const swap = async (res) => {
+    const fresh = new DOMParser().parseFromString(await (await res).text(), 'text/html');
+    const box = fresh.querySelector('[data-remote]');
+    if (!box) { location.reload(); return; } // z. B. inzwischen abgemeldet
+    const active = document.activeElement?.value;
+    remote.replaceChildren(...fresh.querySelectorAll('main > .flash'), ...box.childNodes);
+    if (active) remote.querySelector(`button[value="${CSS.escape(active)}"]:not(:disabled)`)?.focus();
+  };
+  // Die Seitenzahl meldet der Fernseher erst kurz nach dem Anzeigen. Höchstens dreimal nachfragen.
+  const refresh = async () => {
+    clearTimeout(timer);
+    await swap(fetch(location.href)).catch(() => {});
+    if (remote.querySelector('[data-wait]') && ++tries < 3) timer = setTimeout(refresh, 2500);
+  };
+  const send = async (url, body) => {
+    clearTimeout(timer);
+    tries = 0;
+    remote.setAttribute('aria-busy', 'true');
+    try { await swap(fetch(url, { method: 'POST', body })); timer = setTimeout(refresh, 2500); } catch {
+      const p = document.createElement('p');
+      p.className = 'flash bad'; p.textContent = 'Keine Verbindung. Bitte noch einmal versuchen.';
+      remote.prepend(p);
+    }
+    remote.removeAttribute('aria-busy');
+  };
+  remote.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (remote.hasAttribute('aria-busy')) return;
+    const body = new FormData(e.target);
+    if (e.submitter?.name) body.set(e.submitter.name, e.submitter.value);
+    send(e.target.action, body);
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+  timer = setTimeout(refresh, 2500);
+
+  // Foto im Gerät verkleinern. Dabei fallen auch Ort und Aufnahmedaten weg.
+  const photo = document.querySelector('[data-photo]'), file = photo.querySelector('[type=file]'), note = photo.querySelector('.error');
+  file.addEventListener('change', async () => {
+    if (!file.files[0]) return;
+    note.hidden = true;
+    try {
+      const img = await createImageBitmap(file.files[0]);
+      const f = Math.min(1, 1920 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      c.width = Math.round(img.width * f); c.height = Math.round(img.height * f);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.85));
+      const body = new FormData(photo);
+      body.set('foto', blob, 'foto.jpg');
+      await send(photo.action, body);
+      scrollTo({ top: 0, behavior: 'smooth' });
+    } catch { note.textContent = 'Dieses Bild lässt sich nicht öffnen. Bitte ein anderes Foto wählen.'; note.hidden = false; }
+    file.value = '';
+  });
+}
+
 // Kontomenü beim Tippen daneben schließen.
 const account = document.querySelector('.account');
 document.addEventListener('click', (e) => { if (account?.open && !account.contains(e.target)) account.open = false; });

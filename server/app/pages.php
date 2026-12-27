@@ -197,7 +197,7 @@ function page_fahrzeug(): void
         crumbs(['Kunden' => url('kunden'), customer_name($c) => url('kunde', ['id' => $c['id']]), "{$v['make']} {$v['model']}" => null]); ?>
         <div class="head"><h1><?= h("{$v['make']} {$v['model']}") ?> <?= plate($v['plate']) ?></h1>
             <button class="btn" type="button" data-print>Drucken</button>
-            <?php actions('fahrzeug', $v) ?>
+            <?php cast_button('fahrzeug', (int) $v['id']); actions('fahrzeug', $v) ?>
         </div>
         <section class="card">
             <?php details([
@@ -275,7 +275,7 @@ function page_tipp(): void
     $t = find_or_404('tipp', get_id());
     render($t['title'], function () use ($t) {
         crumbs(['Tipps & Tricks' => url('tipps'), $t['title'] => null]); ?>
-        <div class="head"><h1><?= h($t['title']) ?></h1><button class="btn" type="button" data-print>Drucken</button><?php actions('tipp', $t) ?></div>
+        <div class="head"><h1><?= h($t['title']) ?></h1><button class="btn" type="button" data-print>Drucken</button><?php cast_button('tipp', (int) $t['id']); actions('tipp', $t) ?></div>
         <article class="card">
             <p><span class="tag"><?= h($t['category']) ?></span> <?= h(trim("{$t['make']} {$t['model']}") ?: 'Alle Hersteller') ?></p>
             <p class="prose"><?= text($t['body']) ?></p>
@@ -284,19 +284,24 @@ function page_tipp(): void
     }, 'tipps');
 }
 
+/** Ein Schritt pro Zeile, selbst getippte Nummern entfallen. */
+function reset_steps(array $r): array
+{
+    $lines = array_filter(explode("\n", $r['steps']), fn ($s) => trim($s) !== '');
+    return array_values(array_map(fn ($s) => trim(preg_replace('/^\s*\d{1,2}[.)]\s+/', '', $s)), $lines));
+}
+
 function page_reset(): void
 {
     $r = find_or_404('reset', get_id());
     $title = "{$r['make']} {$r['model']}";
     render("Service-Reset $title", function () use ($r, $title) {
         crumbs(['Service-Reset' => url('resets'), $title => null]); ?>
-        <div class="head"><h1><?= h($title) ?></h1><button class="btn" type="button" data-print>Drucken</button><?php actions('reset', $r) ?></div>
+        <div class="head"><h1><?= h($title) ?></h1><button class="btn" type="button" data-print>Drucken</button><?php cast_button('reset', (int) $r['id']); actions('reset', $r) ?></div>
         <article class="card">
             <?php details(['Reset' => h($r['kind']), 'Baujahr' => h(years($r)), 'Werkzeug / Gerät' => h($r['tools'])]) ?>
             <ol class="steps">
-                <?php foreach (preg_split('/\n+/', $r['steps'], -1, PREG_SPLIT_NO_EMPTY) as $s): if (trim($s) === '') continue; ?>
-                    <li><?= h(preg_replace('/^\s*\d{1,2}[.)]\s+/', '', $s)) ?></li>
-                <?php endforeach ?>
+                <?php foreach (reset_steps($r) as $s): ?><li><?= h($s) ?></li><?php endforeach ?>
             </ol>
             <?php if ($r['notes'] !== ''): ?><p class="note"><b>Hinweis:</b> <?= text($r['notes']) ?></p><?php endif ?>
         </article>
@@ -399,6 +404,7 @@ function page_formular(): void
             $data['date'] = date('Y-m-d');
             if ($visit) {
                 $data = array_merge($data, array_intersect_key($visit, ['kind' => 1, 'title' => 1]));
+                $data['description'] = implode("\n", array_column(array_filter(checklist((int) $visit['id']), fn ($i) => $i['done_at'] !== null), 'text'));
             }
         }
         if ($typ === 'termin') {
@@ -512,7 +518,7 @@ function page_datenauskunft(): void
         $out['Fahrzeuge'][] = $label('fahrzeug', $v) + ['Historie' => array_map(fn ($e) => $label('eintrag', $e), rows('SELECT * FROM history WHERE vehicle_id = ? ORDER BY date, id', [$v['id']])),
             'Erinnerungen' => array_map(fn ($r) => ['Am' => $r['at'], 'Per' => $r['way'], 'Fälligkeit' => $r['due']], rows('SELECT * FROM reminders WHERE vehicle_id = ? ORDER BY at', [$v['id']]))];
     }
-    $out['Termine'] = array_map(fn ($a) => $label('termin', $a), rows('SELECT * FROM appointments WHERE customer_id = ? ORDER BY date, start', [$c['id']]));
+    $out['Termine'] = array_map(fn ($a) => $label('termin', $a) + ['Checkliste' => array_map(fn ($i) => ['Punkt' => $i['text'], 'Erledigt am' => $i['done_at'] ?? ''], checklist((int) $a['id']))], rows('SELECT * FROM appointments WHERE customer_id = ? ORDER BY date, start', [$c['id']]));
     audit('Datenauskunft', 'kunde', (int) $c['id']);
     header('Content-Type: application/json; charset=utf-8');
     header('Content-Disposition: attachment; filename="datenauskunft-K' . $c['id'] . '.json"');
@@ -704,6 +710,7 @@ function page_verwaltung(): void
         <form method="post" action="<?= h(url('verwaltung')) ?>" class="card form"><?= csrf_field() ?>
             <label>Name der Werkstatt<input name="shop" required maxlength="60" value="<?= h(setting('shop')) ?>"></label>
             <div class="buttons wide"><button class="btn primary" name="aktion" value="werkstatt">Speichern</button></div></form>
+        <?php screens_admin() ?>
         <h2>Datensicherung</h2>
         <section class="card">
             <p>Bei der ersten Anmeldung des Tages wird automatisch ein Backup erstellt und 30 Tage aufbewahrt.
@@ -727,6 +734,9 @@ function admin_action(string $action): ?string
         set_setting('shop', post('shop'));
         audit('Einstellungen geändert');
         return null;
+    }
+    if ($action === 'fernseher' || $action === 'fernseherweg') {
+        return screens_admin_action($action);
     }
     $role = isset(ROLES[post('role')]) ? post('role') : 'mitarbeiter';
     $pw = post_raw('password');

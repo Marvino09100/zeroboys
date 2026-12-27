@@ -231,13 +231,14 @@ function render(string $title, callable $body, string $active = ''): void
             <?php endforeach ?>
         </nav>
         <div class="user">
-            <strong><?= h($u['name']) ?></strong><a href="<?= h(url('rechtliches')) ?>"><u>Rechtliche Dokumente</u></a><a href="<?= h(url('sicherheit')) ?>"><u>Anmeldung & Sicherheit</u></a><a href="<?= h(url('passwort')) ?>"><u>Passwort ändern</u></a>
+            <strong><?= h($u['name']) ?></strong><a href="<?= h(url('fernseher')) ?>"><u>Fernseher</u></a><a href="<?= h(url('rechtliches')) ?>"><u>Rechtliche Dokumente</u></a><a href="<?= h(url('sicherheit')) ?>"><u>Anmeldung & Sicherheit</u></a><a href="<?= h(url('passwort')) ?>"><u>Passwort ändern</u></a>
             <form method="post" action="<?= h(url('abmelden')) ?>"><?= csrf_field() ?><button class="link">Abmelden</button></form>
         </div>
         <details class="account">
             <summary aria-label="Konto"><?= icon('konto') ?></summary>
             <div>
                 <strong><?= h($u['name']) ?></strong>
+                <a href="<?= h(url('fernseher')) ?>">Fernseher</a>
                 <?php if (is_admin()): ?><a href="<?= h(url('verwaltung')) ?>">Verwaltung</a><?php endif ?>
                 <a href="<?= h(url('rechtliches')) ?>">Rechtliche Dokumente</a>
                 <a href="<?= h(url('sicherheit')) ?>">Anmeldung & Sicherheit</a>

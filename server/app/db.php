@@ -60,7 +60,6 @@ function db(): PDO
     return $pdo = $p;
 }
 
-/** Bringt die Datenbank auf den aktuellen Stand. Neue Schritte nur hinten anfügen. */
 /**
  * Einheitliche Schreibweise für Kennzeichen: „hgw-m201“ wird zu „HGW M 201“.
  * Ausländische und besondere Kennzeichen bleiben bis auf Großschreibung und Leerzeichen, wie sie sind.
@@ -83,6 +82,7 @@ function plate_unclear(string $s): bool
     return (bool) preg_match('/^([A-ZÄÖÜ]{2,3}[1-9]\d{0,3}|[A-ZÄÖÜ]{4}[ -]?[1-9]\d{0,3})[EH]?$/u', $s);
 }
 
+/** Bringt die Datenbank auf den aktuellen Stand. Neue Schritte nur hinten anfügen. */
 function migrate(PDO $p): void
 {
     $meta = "version INTEGER NOT NULL DEFAULT 1,
@@ -170,6 +170,19 @@ function migrate(PDO $p): void
         ALTER TABLE users_neu RENAME TO users;
         ",
         6 => "UPDATE vehicles SET plate = plate_format(plate), version = version + 1 WHERE plate <> plate_format(plate);",
+        7 => "
+        CREATE TABLE screens (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE,
+            idle_min INTEGER NOT NULL DEFAULT 60, plan INTEGER NOT NULL DEFAULT 1, last_seen INTEGER NOT NULL DEFAULT 0,
+            show_kind TEXT NOT NULL DEFAULT '', show_id INTEGER, photo TEXT NOT NULL DEFAULT '',
+            pos INTEGER NOT NULL DEFAULT 0, zoom INTEGER NOT NULL DEFAULT 0, pages INTEGER NOT NULL DEFAULT -1, changed_at INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL, created_by INTEGER REFERENCES users(id));
+        CREATE TABLE pairings (id INTEGER PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, code TEXT NOT NULL UNIQUE, ip TEXT NOT NULL, at INTEGER NOT NULL);
+        CREATE TABLE checklist (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, appointment_id INTEGER NOT NULL REFERENCES appointments(id) ON DELETE CASCADE,
+            text TEXT NOT NULL, done_at TEXT, done_by INTEGER REFERENCES users(id));
+        CREATE INDEX checklist_appointment ON checklist(appointment_id);
+        ",
     ];
     if ((int) $p->query('PRAGMA user_version')->fetchColumn() >= max(array_keys($steps))) {
         return;
@@ -277,6 +290,12 @@ function cleanup(): void
         [date('Y-m-d H:i:s', strtotime('-12 months')), date('Y-m-d H:i:s', strtotime('-3 years'))]);
     // Termine von Personen, die nie als Kunde erfasst wurden
     q('DELETE FROM appointments WHERE customer_id IS NULL AND date < ?', [date('Y-m-d', strtotime('-12 months'))]);
+    // Fotos für den Fernseher, falls eines wegen eines Abbruchs liegen blieb
+    foreach (glob(data_dir() . '/tvfotos/*.jpg') ?: [] as $f) {
+        if (filemtime($f) < time() - 86400) {
+            @unlink($f);
+        }
+    }
 }
 
 /** Ein Backup pro Tag, ältere als 30 Tage werden entfernt. Gibt den Dateinamen zurück. */

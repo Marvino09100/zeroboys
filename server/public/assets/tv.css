@@ -1,0 +1,31 @@
+/* Anzeige für den Werkstatt-Fernseher: dunkel, aus einigen Metern lesbar, Größe richtet sich nach dem Bildschirm */
+@font-face { font-family: "FE Kennzeichen"; src: url("fe-kennzeichen.woff2") format("woff2"); font-display: swap; }
+:root { --f: 1; font-size: min(1.5vw, 2.67vh); }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body { display: flex; flex-direction: column; background: #0f2028; color: #f1f6f7; font: 1rem/1.35 "Segoe UI", system-ui, Roboto, "Noto Sans", "DejaVu Sans", sans-serif; overflow: hidden; cursor: none; }
+header, footer { flex: none; display: flex; justify-content: space-between; gap: 2rem; padding: 1rem 2.5rem; color: #a6bcc4; font-size: 1.1rem; }
+footer { min-height: 3.4rem; } #offline { margin-left: auto; padding: 0 .8rem; border-radius: .3rem; background: #ffb84d; color: #201400; font-weight: 700; }
+main { flex: 1; min-height: 0; overflow: hidden; padding: 0 2.5rem; font-size: calc(1.5rem * var(--f)); }
+h1, h2, p, ul, ol, dl, dd { margin: 0; padding: 0; } ul { list-style: none; } small { color: #a6bcc4; }
+h1 { font-size: 2.1em; line-height: 1.15; overflow-wrap: anywhere; } h2 { font-size: .95em; color: #7fd0e2; margin-bottom: .5em; }
+.tv-title { display: flex; flex-wrap: wrap; align-items: center; gap: .4em 1.2em; }
+.plate { display: inline-block; padding: .16em .35em .12em; border: .06em solid #111; border-left: .42em solid #1b4a9c; border-radius: .16em; background: #fff; color: #111; font: 400 2.2em/1 "FE Kennzeichen", "Arial Narrow", Arial, sans-serif; white-space: nowrap; }
+.tv-job { margin: .5em 0 .8em; font-size: 1.15em; } .tv-job span { padding: .05em .5em; border-radius: .2em; background: #7fd0e2; color: #0f2028; font-weight: 700; }
+.tv-facts { display: flex; flex-wrap: wrap; gap: .5em 2em; margin-bottom: 1em; } dt { color: #a6bcc4; font-size: .7em; } dd { font-weight: 600; }
+.tv-cols { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2.5em; }
+.tv-cols li { padding: .35em 0; border-top: 1px solid #2f4c58; overflow-wrap: anywhere; } .tv-hist small { display: block; font-size: .72em; }
+.tv-checks li { position: relative; padding-left: 1.7em; font-weight: 600; } .tv-checks li::before { content: ""; position: absolute; left: 0; top: .42em; width: 1em; height: 1em; border: .1em solid #7fd0e2; border-radius: .18em; }
+.tv-checks .done { color: #8aa2ab; font-weight: 400; } .tv-checks .done::before { content: "✓"; border-color: #58c07f; background: #58c07f; color: #0f2028; font-size: 1em; line-height: .85; text-align: center; font-weight: 700; }
+.tv-text { max-width: 60em; overflow-wrap: anywhere; } .tv-note { margin-bottom: .8em; padding: .4em .7em; border-left: .3em solid #ffb84d; background: #2b2a1c; }
+.tv-steps { list-style: none; counter-reset: s; } .tv-steps li { counter-increment: s; position: relative; margin: .25em 0; padding: .5em .8em .5em 2.6em; border-radius: .3em; color: #8aa2ab; overflow-wrap: anywhere; }
+.tv-steps li::before { content: counter(s); position: absolute; left: .7em; font-weight: 700; } .tv-steps .now { background: #f1f6f7; color: #0f2028; font-size: 1.35em; font-weight: 600; }
+.tv-photo { display: block; margin: 0 auto; max-width: none; height: calc((100vh - 8rem) * var(--f)); }
+.tv-idle { height: 100%; display: grid; grid-auto-flow: column; grid-template-columns: auto; grid-auto-columns: minmax(0, 1fr); gap: 5rem; align-items: center; } .tv-idle:not(:has(section)) { justify-content: center; text-align: center; }
+.tv-clock { font-size: 5.5em; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; } .tv-hint { color: #a6bcc4; font-size: .75em; }
+.tv-qr { width: 9em; margin: 1.6em 0 .4em; } .tv-qr svg { display: block; width: 100%; height: auto; border-radius: .3em; } .tv-idle:not(:has(section)) .tv-qr { margin-inline: auto; }
+.tv-plan li { display: flex; gap: 1em; padding: .3em 0; border-top: 1px solid #2f4c58; } .tv-plan b { font-variant-numeric: tabular-nums; } .tv-plan span { min-width: 0; } .tv-plan strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .tv-plan small { font-size: .72em; } .tv-plan .done { opacity: .5; }
+.shift-1 { transform: translate(.6rem, .3rem); } .shift-2 { transform: translate(0, .6rem); } .shift-3 { transform: translate(-.6rem, .3rem); }
+.tv-pair { height: 100%; display: flex; align-items: center; justify-content: center; gap: 4rem; } .tv-pair .tv-qr { width: 17em; margin: 0; } .tv-pair ol { margin: 1em 0 1em 1.2em; } .tv-pair li { padding: .2em 0; }
+.tv-code { font: 700 2.6em/1.2 Consolas, "DejaVu Sans Mono", monospace; letter-spacing: .06em; color: #7fd0e2; }

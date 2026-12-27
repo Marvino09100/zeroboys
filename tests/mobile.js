@@ -50,6 +50,17 @@ const php = spawn('php', ['-S', 'localhost:8124', '-t', path.join(root, 'public'
     console.log('ok  Einrichtung, Erfassung und Termin per Handy');
 
     const pages = { start: '?p=start', termine: '?p=termine', tag: '?p=termine&ansicht=tag', monat: '?p=termine&ansicht=monat', termin, neuertermin: '?p=formular&typ=termin', erinnerungen: '?p=erinnerungen', erinnerung: '?p=erinnerung&id=1', kundeedit: `?p=formular&typ=kunde&id=${kid}`, kunden: '?p=kunden', kunde, fahrzeug: auto, formular: `?p=formular&typ=fahrzeug&zu=${kid}`, eintrag: '?p=formular&typ=eintrag&zu=1', resets: '?p=resets', reset, tipps: '?p=tipps', tipp, verwaltung: '?p=verwaltung', loeschen: `?p=loeschen&typ=kunde&id=${kid}`, passwort: '?p=passwort', sicherheit: '?p=sicherheit', rechtliches: '?p=rechtliches', dokument: '?p=dokument&d=vvt' };
+    // Zwei Fernseher koppeln, damit Auswahl und Fernbedienung mitgeprüft werden
+    for (const name of ['Hebebühne 1', 'Hebebühne hinten links']) {
+      const tv = await (await browser.newContext()).newPage(); await tv.goto(base + '?p=tv');
+      await p.goto(base + '?p=fernseher'); await p.fill('[name=c]', await tv.locator('.tv-code').innerText()); await p.tap('text=Weiter');
+      await p.fill('main [name=name]', name); await p.tap('text=Freigeben'); await p.waitForURL(/fernseher&id/); await tv.context().close();
+    }
+    const spare = await (await browser.newContext()).newPage(); await spare.goto(base + '?p=tv');
+    pages.koppeln = '?p=koppeln&c=' + await spare.locator('.tv-code').innerText(); await spare.context().close();
+    await p.goto(base + termin + '&vorlage=1'); await p.tap('text=Hinzufügen >> nth=-1'); await p.waitForSelector('.tick'); await p.tap('.tick >> nth=0'); await p.waitForSelector('.checks .done');
+    await p.goto(base + termin); await p.tap('.cast summary'); if (shots) await p.screenshot({ path: path.join(shots, 'm-zeigen.png') }); await p.tap('.cast button >> nth=0'); await p.waitForSelector('#fern .tick');
+    Object.assign(pages, { fernseher: '?p=fernseher', fernbedienung: '?p=fernseher&id=1' });
     const state = await phone.storageState();
     await Promise.all([['klein', { width: 320, height: 568 }, true], ['handy', { width: 390, height: 844 }, true], ['quer', { width: 844, height: 390 }, true], ['tablet', { width: 768, height: 1024 }, true], ['desktop', { width: 1280, height: 860 }, false]].map(async ([name, size, touch]) => {
       const ctx = await browser.newContext({ viewport: size, hasTouch: touch, isMobile: touch, deviceScaleFactor: 2, storageState: state, locale: 'de-DE' });
@@ -66,7 +77,7 @@ const php = spawn('php', ['-S', 'localhost:8124', '-t', path.join(root, 'public'
             const r = e.getBoundingClientRect();
             if (!r.width || !r.height || e.closest('thead') || e.matches('.mini *')) continue; // .mini kürzt lange Titel sichtbar mit …
             if (r.right > W + 1 || r.left < -1) out.push(`ragt heraus: ${e.tagName}.${e.getAttribute('class')} ${(e.textContent || '').trim().slice(0, 30)}`);
-            if (touch && e.matches('.btn, .choice, .num, .pick, .plus, input:not([type=checkbox]), select, textarea, .side nav a, .account summary, .row') && r.height < 43) out.push(`zu klein (${Math.round(r.height)}px): ${e.textContent.trim().slice(0, 30)}`);
+            if (touch && e.matches('.btn, .choice, .num, .pick, .plus, .tick, .drop, input:not([type=checkbox]), select, textarea, .side nav a, .account summary, .row') && r.height < 43) out.push(`zu klein (${Math.round(r.height)}px): ${e.textContent.trim().slice(0, 30)}`);
             if (touch && e.matches('input, select, textarea') && parseFloat(getComputedStyle(e).fontSize) < 16) out.push('Schrift unter 16px, iPhone zoomt hinein');
             if (e.matches('.side nav a span') && r.width > e.parentElement.getBoundingClientRect().width) out.push('Menütext zu breit: ' + e.textContent);
           }
@@ -98,7 +109,7 @@ const php = spawn('php', ['-S', 'localhost:8124', '-t', path.join(root, 'public'
     await p.tap('.account .link');
     await p.waitForURL(/p=anmelden/);
     assert.deepEqual(problems, []);
-    console.log('ok  24 Seiten in 5 Größen, Live-Suche, Kontomenü, Abmelden');
+    console.log('ok  27 Seiten in 5 Größen, Live-Suche, Kontomenü, Abmelden');
   } catch (e) {
     failed = true;
     console.error('FEHLER', e.message, [...new Set(problems)].slice(0, 40));

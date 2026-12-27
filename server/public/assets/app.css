@@ -112,6 +112,18 @@ table { border-collapse: collapse; width: 100%; font-size: .9rem; } th, td { tex
 mark { background: #ffe58a; color: inherit; }
 .sign { display: grid; grid-template-columns: 2fr 3fr; gap: 2rem; margin: 4rem 0 1.5rem; } .sign span { border-top: 1px solid var(--ink); padding-top: .3rem; font-size: .875rem; }
 
+.checks { list-style: none; margin: 0 0 1rem; } .checks li { display: flex; } .checks form:first-child { flex: 1; min-width: 0; }
+.tick { display: flex; align-items: center; gap: .8rem; width: 100%; min-height: 50px; padding: .6rem 1.25rem; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .tick:hover { background: var(--tint); }
+.tick > :first-child { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border: 2px solid var(--accent); border-radius: 5px; color: #fff; font-weight: 700; line-height: 1; }
+.done .tick { color: var(--muted); } .done .tick > :first-child { background: var(--ok); border-color: var(--ok); }
+.drop { width: 48px; height: 100%; min-height: 50px; border: 0; background: none; color: var(--muted); font-size: 1.4rem; cursor: pointer; } .drop:hover { color: var(--bad); }
+.cast { position: relative; } .cast summary { list-style: none; } .cast summary::-webkit-details-marker { display: none; }
+.cast > div { position: absolute; z-index: 3; top: calc(100% + 4px); left: 0; min-width: 100%; display: grid; gap: .3rem; padding: .4rem; background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 20px #17303b33; } .cast .btn { width: 100%; }
+.remote form { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; } .remote .big { min-height: 84px; font-size: 1.2rem; } #fern { max-width: 620px; }
+.now { display: grid; margin: 0 0 1rem; } .now strong { font-size: 1.2rem; overflow-wrap: anywhere; } [aria-busy] { opacity: .75; }
+.filebtn { position: relative; overflow: hidden; } .filebtn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; } .filebtn:focus-within { outline: 3px solid #e08a00; outline-offset: 2px; }
+.paircode { margin: 1rem 0; text-align: center; font: 700 2rem/1.2 Consolas, ui-monospace, monospace; letter-spacing: .08em; } .anywhere { overflow-wrap: anywhere; }
+
 [hidden] { display: none !important; }
 .btn:disabled { opacity: .55; cursor: default; }
 .setup { max-width: 620px; margin: 0 auto; }

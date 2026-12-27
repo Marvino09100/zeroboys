@@ -35,6 +35,8 @@ Vorher in der *Verwaltung* ein Backup herunterladen. Dann die Ordner `app`, `bin
 
 **Von Version 1.5.0 oder älter:** Vorhandene Kennzeichen werden beim Update einheitlich geschrieben, z. B. „HGW M 201“. Ohne Trennung erfasste wie „HGWM201“ sind nicht eindeutig (HGW M oder HG WM) und bleiben unverändert. Das Formular fragt beim nächsten Bearbeiten nach.
 
+**Von Version 1.6.0 oder älter:** Die Dokumente *Technische und organisatorische Maßnahmen*, *Löschkonzept* und *Verzeichnis* erwähnen jetzt Fernseher, Fotos und Checklisten. Legen Sie die neue Fassung ab.
+
 ### Zweiter Faktor (Passkey oder Authenticator-App)
 
 - Eins von beiden ist für jedes Konto Pflicht, beides zusammen ist möglich. Verwaltet wird es im Menü unter *Anmeldung & Sicherheit*.
@@ -69,6 +71,40 @@ Eine App aus dem Store ist nicht nötig. Öffnen Sie die Serveradresse im Browse
 - **Android (Chrome):** *Menü (⋮) → Zum Startbildschirm hinzufügen* oder *App installieren*
 
 Danach startet das System wie eine App. Sichern Sie Geräte mit Kundenzugriff mit einer Displaysperre. Geht ein Gerät verloren, setzen Sie unter *Verwaltung* Passkeys und Authenticator-App der Person zurück und vergeben Sie ein neues Startpasswort. Das meldet sie auf allen Geräten ab.
+
+## 4. Fernseher in der Werkstatt
+
+Der Fernseher zeigt Fahrzeug, Auftrag, Checkliste, Service-Resets, Tipps und Fotos in großer Schrift. Gesteuert wird mit dem Handy. Zum Ausprobieren genügt ein beliebiger PC oder der Browser des Fernsehers: `https://werkstatt.ihre-domain.de/?p=tv`.
+
+### Raspberry Pi einrichten
+
+Empfohlen: Raspberry Pi 4 oder 5 mit mindestens 2 GB, passendes Netzteil, geschlossenes Gehäuse, möglichst LAN-Kabel.
+
+1. **SD-Karte beschreiben** mit dem *Raspberry Pi Imager* am PC: *Raspberry Pi OS (other) → Raspberry Pi OS Lite (64-bit)*. In den Einstellungen Benutzername, **eigenes Passwort**, WLAN und Zeitzone *Europe/Berlin* festlegen. SSH nur einschalten, wenn Sie es brauchen.
+2. **Skript kopieren:** Karte noch einmal einstecken und `einrichten.sh` auf das Laufwerk `bootfs` kopieren.
+3. **Pi starten** mit Fernseher und Tastatur (oder per SSH) und anmelden. Dann mit Ihrer Adresse:
+
+   ```sh
+   sudo bash /boot/firmware/einrichten.sh https://werkstatt.ihre-domain.de
+   sudo reboot
+   ```
+4. **Koppeln:** Der Fernseher zeigt einen QR-Code. Mit dem Handy scannen, anmelden, Code vergleichen, Namen vergeben, freigeben. Das ist nur einmal nötig. Tastatur abziehen.
+
+Der Pi startet danach immer direkt in die Anzeige. Sicherheitsupdates installiert er nachts selbst und startet dafür gegen 4 Uhr neu, wenn er eingeschaltet ist. Adresse ändern: Skript mit neuer Adresse noch einmal ausführen. Zurücknehmen: `sudo bash /boot/firmware/einrichten.sh --entfernen`.
+
+Nach dem Koppeln den Pi mindestens eine Minute eingeschaltet lassen, damit er sich die Kopplung merkt.
+
+**Bild bleibt schwarz:** Tastatur anschließen, *Strg + Alt + F2*, anmelden und `sudo journalctl -u wis-tv -n 50` ausführen.
+
+### Bedienen
+
+- Bei Fahrzeug, Termin, Tipp und Service-Reset auf *Auf Fernseher zeigen* tippen. Danach öffnet sich die Fernbedienung zum Blättern, Vergrößern und Ausblenden. Später kommen Sie über den QR-Code im Ruhebild oder im Menü über *Fernseher* dorthin.
+- **Checkliste:** beim Termin anlegen, auf Wunsch aus einer Vorlage, und am Handy abhaken. Erledigte Punkte werden beim Eintragen in die Historie übernommen.
+- **Verwaltung → Fernseher:** Name, Zeit bis zum Ruhebild, Tagesplan ein- oder ausblenden, Gerät sperren. Bei Diebstahl oder Weitergabe des Pi dort sperren.
+
+### Datenschutz
+
+Kundenname, Kontaktdaten, FIN, Notizen und Beschreibungen werden nie an den Fernseher übertragen. Kennzeichen, Titel von Terminen und Arbeiten sowie Checklisten schon. Schreiben Sie dort keine Namen hinein und stellen Sie den Fernseher möglichst so auf, dass Kunden ihn nicht einsehen.
 
 ## Datensicherheit
 
