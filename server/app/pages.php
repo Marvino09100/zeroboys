@@ -735,8 +735,8 @@ function admin_action(string $action): ?string
         audit('Einstellungen geändert');
         return null;
     }
-    if ($action === 'fernseher' || $action === 'fernseherweg') {
-        return screens_admin_action($action);
+    if ($action === 'fernseher') {
+        return screens_admin_action();
     }
     $role = isset(ROLES[post('role')]) ? post('role') : 'mitarbeiter';
     $pw = post_raw('password');

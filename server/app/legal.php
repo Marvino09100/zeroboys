@@ -276,7 +276,7 @@ function legal_content(string $key): array
                     ['Verfügbarkeit', 'Automatisches Backup am Tag der ersten Anmeldung, Aufbewahrung 30 Tage auf demselben Server.'],
                     ['Löschung', 'Gelöschte Datensätze werden in der Datenbank überschrieben.'],
                     ['Endgeräte', 'Die Windows-Anwendung legt keine Kundendatenbank auf dem PC ab.'],
-                    ['Fernseher in der Werkstatt', 'Eigener Zugang nur zum Anzeigen, jederzeit sperrbar. Kundennamen, Kontaktdaten und Notizen werden nicht übertragen. Nach einstellbarer Zeit erscheint wieder das Ruhebild. Fotos werden beim Ausblenden gelöscht.'],
+                    ['Fernseher in der Werkstatt', 'Eigener Zugang nur zum Anzeigen, jederzeit sperrbar. Kundennamen, Kontaktdaten und Notizen werden nicht übertragen. Nach einstellbarer Zeit erscheint wieder das Ruhebild. Fotos werden beim Ausblenden gelöscht. Ein Hintergrundbild und ein eigener Text für das Ruhebild bleiben gespeichert, bis sie entfernt werden; sie dürfen keine Kundendaten enthalten.'],
                 ]],
                 ['box', '**Bekannte Grenze:** Die Datenbankdatei ist nicht zusätzlich verschlüsselt. Wer vollen Zugriff auf den Server oder ein Backup hat, kann die Daten lesen. Deshalb sind Serverzugang und Backups besonders zu schützen.'],
                 ['h', '2. Durch die Werkstatt sicherzustellen'],

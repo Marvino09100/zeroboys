@@ -153,26 +153,37 @@ if (remote) {
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
   timer = setTimeout(refresh, 2500);
+  remote.sendForm = send;
+}
 
-  // Foto im Gerät verkleinern. Dabei fallen auch Ort und Aufnahmedaten weg.
-  const photo = document.querySelector('[data-photo]'), file = photo.querySelector('[type=file]'), note = photo.querySelector('.error');
+// Foto im Gerät verkleinern. Dabei fallen auch Ort und Aufnahmedaten weg.
+document.querySelectorAll('[data-photo]').forEach((photo) => {
+  const file = photo.querySelector('[type=file]'), note = photo.querySelector('.error');
   file.addEventListener('change', async () => {
     if (!file.files[0]) return;
     note.hidden = true;
+    let body;
     try {
       const img = await createImageBitmap(file.files[0]);
       const f = Math.min(1, 1920 / Math.max(img.width, img.height)), c = document.createElement('canvas');
       c.width = Math.round(img.width * f); c.height = Math.round(img.height * f);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.85));
-      const body = new FormData(photo);
-      body.set('foto', blob, 'foto.jpg');
-      await send(photo.action, body);
-      scrollTo({ top: 0, behavior: 'smooth' });
+      const x = c.getContext('2d');
+      x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); // durchsichtige Bilder, z. B. Logos
+      x.drawImage(img, 0, 0, c.width, c.height);
+      body = new FormData(photo);
+      body.set('foto', await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.85)), 'foto.jpg');
     } catch { note.textContent = 'Dieses Bild lässt sich nicht öffnen. Bitte ein anderes Foto wählen.'; note.hidden = false; }
     file.value = '';
+    if (!body) return;
+    if (remote) {
+      await remote.sendForm(photo.action, body);
+      scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    // redirect: 'manual', damit die Rückmeldung erst auf der neu geladenen Seite erscheint
+    try { await fetch(photo.action, { method: 'POST', body, redirect: 'manual' }); location.reload(); } catch { note.textContent = 'Keine Verbindung. Bitte noch einmal versuchen.'; note.hidden = false; }
   });
-}
+});
 
 // Kontomenü beim Tippen daneben schließen.
 const account = document.querySelector('.account');

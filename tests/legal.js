@@ -19,7 +19,7 @@ foreach ([['Alt','2018-05-01'],['Neu',now()],['AltAktiv','2018-05-01']] as [$n,$
 q("INSERT INTO vehicles (customer_id,make,created_at,updated_at) VALUES (3,'BMW','2018-05-01','2018-05-01')");
 q("INSERT INTO history (vehicle_id,date,kind,title,created_at,updated_at) VALUES (1,?,'Service','x','2018-05-01','2018-05-01')", [date('Y-m-d')]);
 foreach ([['Geändert','-13 months'],['Geändert','-11 months'],['Gelöscht','-13 months'],['Gelöscht','-37 months']] as [$a,$t]) q("INSERT INTO audit (at,action) VALUES (?,?)", [date('Y-m-d H:i:s', strtotime($t)), $a]);
-db()->exec('DROP TABLE checklist; DROP TABLE screens; DROP TABLE pairings; DROP TABLE appointments; DROP TABLE reminders; DROP TABLE passkeys; DROP TABLE recovery_codes; ALTER TABLE users DROP COLUMN totp_secret; ALTER TABLE users DROP COLUMN totp_last'); foreach (['privacy_date','consent_date','consent_ways'] as $c) db()->exec("ALTER TABLE customers DROP COLUMN $c"); db()->exec('PRAGMA user_version = 1');`);
+db()->exec('DROP TABLE checklist; DROP TABLE screen_images; DROP TABLE screens; DROP TABLE pairings; DROP TABLE appointments; DROP TABLE reminders; DROP TABLE passkeys; DROP TABLE recovery_codes; ALTER TABLE users DROP COLUMN totp_secret; ALTER TABLE users DROP COLUMN totp_last'); foreach (['privacy_date','consent_date','consent_ways'] as $c) db()->exec("ALTER TABLE customers DROP COLUMN $c"); db()->exec('PRAGMA user_version = 1');`);
 
 const php = spawn('php', ['-S', 'localhost:8125', '-t', path.join(root, 'public')], { env, stdio: ['ignore', 'ignore', fs.openSync(path.join(data, 'php.log'), 'w')] });
 (async () => {
@@ -33,7 +33,7 @@ const php = spawn('php', ['-S', 'localhost:8125', '-t', path.join(root, 'public'
     };
     const p = await login('chef');
     const body = () => p.locator('main').innerText();
-    assert.equal(php1("echo val('PRAGMA user_version'), val('SELECT COUNT(*) FROM customers'), val(\"SELECT COUNT(*) FROM audit WHERE action IN ('Geändert','Gelöscht')\");"), '732');
+    assert.equal(php1("echo val('PRAGMA user_version'), val('SELECT COUNT(*) FROM customers'), val(\"SELECT COUNT(*) FROM audit WHERE action IN ('Geändert','Gelöscht')\");"), '832');
     console.log('ok  Update der Datenbank ohne Datenverlust, Protokollfristen');
 
     assert.equal((await p.goto(base + '?p=datenschutz')).status(), 404);

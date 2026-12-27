@@ -183,6 +183,10 @@ function migrate(PDO $p): void
             text TEXT NOT NULL, done_at TEXT, done_by INTEGER REFERENCES users(id));
         CREATE INDEX checklist_appointment ON checklist(appointment_id);
         ",
+        8 => "
+        ALTER TABLE screens ADD COLUMN design TEXT NOT NULL DEFAULT '';
+        CREATE TABLE screen_images (screen_id INTEGER PRIMARY KEY REFERENCES screens(id) ON DELETE CASCADE, name TEXT NOT NULL, data BLOB NOT NULL);
+        ",
     ];
     if ((int) $p->query('PRAGMA user_version')->fetchColumn() >= max(array_keys($steps))) {
         return;

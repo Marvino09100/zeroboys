@@ -5,9 +5,11 @@ const box = document.querySelector('#bild'), offline = document.querySelector('#
 let key = '', max = '', last = Date.now(), pos = 0;
 
 const layout = (state) => {
-  document.documentElement.style.setProperty('--f', String(1.2 ** state.zoom));
+  document.body.className = state.look;
+  const idle = box.querySelector('.tv-idle, .tv-pair');
+  document.documentElement.style.setProperty('--f', String(idle ? 1 : 1.2 ** state.zoom * { klein: 0.85, normal: 1, gross: 1.2 }[state.size]));
   const steps = [...box.querySelectorAll('.tv-steps li')];
-  if (box.querySelector('.tv-idle, .tv-pair')) {
+  if (idle) {
     max = box.scrollTop = 0;
   } else if (steps.length) {
     max = steps.length - 1;

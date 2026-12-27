@@ -116,7 +116,8 @@ const ok = (n) => console.log('ok  ' + n);
     assert(seen.length > 20); for (const w of ['Kundenname', 'Geheimer', 'Firmageheim', '999888', 'Notizgeheim', 'Autogeheim', 'Terminnotizgeheim', 'Gastgeheim', 'Beschreibunggeheim', 'WVWZZZ']) assert(!seen.join().includes(w), 'Auf dem Fernseher: ' + w);
     for (const u of ['?p=kunden', '?p=fahrzeug&id=1', '?p=fernseher&id=1', '?p=start']) assert.match((await tv.request.get(base + u)).url(), /p=anmelden/, 'Fernseher hat keinen Zugang: ' + u);
     assert.equal((await tv.request.post(base + '?p=fernseher&id=1', { form: { aktion: 'aus' } })).status(), 403);
-    assert.equal((await m.request.post(base + '?p=verwaltung', { form: { csrf, aktion: 'fernseherweg', id: 1 } })).status(), 403);
+    assert.equal((await m.request.post(base + '?p=verwaltung', { form: { csrf, aktion: 'fernseher', id: 1 } })).status(), 403);
+    for (const o of [{}, { form: { csrf } }]) assert.equal((await m.request.fetch(base + '?p=fernseherweg&id=1', { method: o.form ? 'POST' : 'GET', ...o })).status(), 403, 'Löschen nur für Admins');
     await m.request.post(base + '?p=fernseher&id=1', { form: { csrf, aktion: 'zeigen', art: 'kunde', ziel: 1 } }); assert.notEqual(db("echo val('SELECT show_kind FROM screens');"), 'kunde');
     const sessions = fs.readdirSync(path.join(data, 'sessions')).length; await tv.waitForTimeout(3500); assert.equal(fs.readdirSync(path.join(data, 'sessions')).length, sessions, 'Abfragen legen keine Sitzungen an');
     ok('Keine Kundendaten auf dem Fernseher, keine weiteren Rechte');
@@ -129,8 +130,26 @@ const ok = (n) => console.log('ok  ' + n);
     const c = await page({ deviceScaleFactor: 2 }); await c.goto(base); await c.fill('[name=username]', 'chef'); await c.fill('[name=password]', PW); await c.click('button:text-is("Anmelden")'); await enroll(c);
     await c.goto(base + '?p=verwaltung'); await c.click('summary:has-text("Annahme")'); const f = c.locator('details[open]'); await f.locator('[name=plan]').selectOption('0'); await f.locator('[name=idle_min]').selectOption('30'); await f.locator('button:text-is("Speichern")').click();
     await tv2.waitForFunction(() => !document.querySelector('#bild').innerText.includes('Heute')); await shot(tv2, 'ruhebild-ohne-plan');
+
+    // Design: jeder Mitarbeiter, je Bildschirm, nur Werte aus der Liste
+    await m.goto(base + '?p=fernseher&id=2'); assert.equal(await m.locator('text=Bildschirm löschen').count(), 0); await m.click('text=Design anpassen'); await shot(m, 'design');
+    await m.check('[name=theme][value=hell]'); await m.check('[name=accent][value=orange]'); await m.check('[name=size][value=gross]'); const own = 'Teamsitzung am Freitag um 16 Uhr <b>im</b> Büro, bitte alle Aufträge mitbringen!'; await m.fill('[name=text]', own); await m.click('button:text-is("Speichern")');
+    await tv2.waitForFunction((t) => document.body.className === 'theme-hell accent-orange' && document.querySelector('.tv-own')?.textContent === t, own);
+    db("q('UPDATE screens SET plan = 1');"); await tv2.locator('#bild:has-text("Heute")').waitFor();
+    await m.locator('[type=file]').setInputFiles({ name: 'a.jpg', mimeType: 'image/jpeg', buffer: exif }); await m.waitForSelector('text=Bild entfernen');
+    await tv2.waitForFunction(() => document.querySelector('.tv-bg')?.naturalWidth === 1920);
+    assert(await tv2.evaluate(() => { const b = document.querySelector('#bild').getBoundingClientRect(); const idle = document.querySelector('.tv-idle'); /* in allen vier Stellungen */ return [0, 1, 2, 3].every((n) => { idle.className = `tv-idle shift-${n}`; return [...document.querySelectorAll('.tv-now, .tv-idle section')].every((e) => { const r = e.getBoundingClientRect(); return r.top >= b.top - 1 && r.bottom <= b.bottom + 1 && r.left >= 0 && r.right <= innerWidth - 20 && r.width > innerWidth * 0.25; }); }); }), 'Ruhebild passt'); await shot(tv2, 'design-hell');
+    const bg = await tv2.locator('.tv-bg').evaluate((i) => i.src); assert.equal((await tv.request.get(bg)).status(), 404, 'Bild nur für diesen Fernseher'); assert(!db('echo val("SELECT data FROM screen_images");').includes('GPSGEHEIM'));
+    assert.equal(await tv.evaluate(() => document.body.className), 'theme-petrol accent-tuerkis', 'Anderer Fernseher unverändert'); assert.equal(await tv.evaluate(() => getComputedStyle(document.querySelector('#bild')).cursor + getComputedStyle(document.documentElement).cursor), 'nonenone');
+    // Kontrast aller Kombinationen: Text und Akzent mindestens 4,5 zu 1
+    const weak = await tv.evaluate(() => { const lum = (c) => { const [r, g, b] = c.match(/\d+/g).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; }, out = []; const e = document.createElement('i'); for (const t of ['petrol', 'schwarz', 'blau', 'gruen', 'rot', 'hell']) for (const a of ['tuerkis', 'gelb', 'orange', 'gruen', 'rot', 'grau']) { e.className = `theme-${t} accent-${a}`; document.body.append(e); const col = (v) => { e.style.color = `var(--${v})`; return lum(getComputedStyle(e).color); }; const bg = t === 'petrol' ? lum('rgb(15,32,40)') : col('bg'); for (const v of ['ink', 'muted', 'dim', 'accent']) { const c = col(v), r = (Math.max(c, bg) + 0.05) / (Math.min(c, bg) + 0.05); if (r < 4.5) out.push(`${t}/${a}/${v} ${r.toFixed(1)}`); } } e.remove(); return out; }); assert.deepEqual(weak, []);
+    const c2 = await m.locator('[name=csrf]').first().inputValue(); await m.request.post(base + '?p=fernseherdesign&id=2', { form: { csrf: c2, aktion: 'design', theme: 'x" onload="', accent: 'rot', size: 'normal' } }); assert.match(db("echo val('SELECT design FROM screens WHERE id = 2');"), /"theme":"hell"/);
+    await m.goto(base + '?p=fernseherdesign&id=2'); await m.click('text=Bild entfernen'); await tv2.waitForFunction(() => !document.querySelector('.tv-bg'));
+    await m.uncheck('[name=clock]'); await m.uncheck('[name=qr]'); await m.fill('[name=text]', ''); await m.click('button:text-is("Speichern")'); await tv2.waitForFunction(() => !document.querySelector('.tv-now') && document.querySelector('.tv-idle section'));
+    await m.click('text=Standard wiederherstellen'); await tv2.waitForFunction(() => document.body.className === 'theme-petrol accent-tuerkis' && document.querySelector('.tv-clock'));
+    ok('Design je Fernseher durch jeden Mitarbeiter, Lesbarkeit, Hintergrundbild');
     const old = (await tv.context().cookies())[0].value;
-    await c.click('summary:has-text("Hebebühne 1")'); await c.locator('details[open] button:text("Sperren")').click(); await show('Fernseher koppeln');
+    await c.goto(base + '?p=fernseher'); await c.click('.row:has-text("Hebebühne 1")'); await c.click('text=Bildschirm löschen'); await shot(c, 'loeschen'); await c.click('text=Endgültig löschen'); await c.waitForSelector('text=wurde gelöscht'); await show('Fernseher koppeln');
     assert.notEqual((await tv.context().cookies())[0].value, old, 'Gesperrtes Gerät bekommt ein neues Geheimnis');
     assert.equal(db("echo val('SELECT COUNT(*) FROM screens'), val(\"SELECT COUNT(*) FROM audit WHERE entity = 'fernseher'\");"), '14');
     ok('Mehrere Fernseher, Einstellungen, Sperren');

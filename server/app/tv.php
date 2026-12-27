@@ -169,6 +169,86 @@ function cast_button(string $kind, int $id): void
     } ?></div></details>
 <?php }
 
+/* ---------- Design je Fernseher ---------- */
+
+const TV_THEMES = ['petrol' => 'Petrol', 'schwarz' => 'Schwarz', 'blau' => 'Blau', 'gruen' => 'Grün', 'rot' => 'Rot', 'hell' => 'Hell'];
+const TV_ACCENTS = ['tuerkis' => 'Türkis', 'gelb' => 'Gelb', 'orange' => 'Orange', 'gruen' => 'Grün', 'rot' => 'Rot', 'grau' => 'Grau'];
+const TV_SIZES = ['klein' => 'Klein', 'normal' => 'Normal', 'gross' => 'Groß'];
+
+function screen_design(array $s): array
+{
+    $d = json_decode($s['design'], true);
+    return (is_array($d) ? $d : []) + ['theme' => 'petrol', 'accent' => 'tuerkis', 'size' => 'normal', 'clock' => true, 'qr' => true, 'text' => ''];
+}
+
+/** Jeder Mitarbeiter darf das Aussehen ändern. Was gezeigt werden darf, legt weiter die Verwaltung fest. */
+function page_fernseherdesign(): void
+{
+    $s = screen(get_id()) ?? fail(404, 'Diesen Fernseher gibt es nicht mehr.');
+    $url = url('fernseherdesign', ['id' => $s['id']]);
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        $err = design_action($s, post('aktion'));
+        flash($err ?? 'Gespeichert. Der Fernseher zeigt das neue Design in wenigen Sekunden.', $err === null ? 'ok' : 'bad');
+        redirect($url);
+    }
+    $d = screen_design($s);
+    $image = (bool) val('SELECT 1 FROM screen_images WHERE screen_id = ?', [$s['id']]);
+    render('Design', function () use ($s, $d, $url, $image) {
+        crumbs(['Fernseher' => url('fernseher'), $s['name'] => url('fernseher', ['id' => $s['id']]), 'Design' => null]);
+        $radios = function (string $name, string $label, array $options, bool $color) use ($d) { ?>
+            <fieldset class="wide"><legend><?= h($label) ?></legend><div class="choices">
+                <?php foreach ($options as $k => $text): ?><label class="choice"><input type="radio" name="<?= $name ?>" value="<?= $k ?>"<?= $d[$name] === $k ? ' checked' : '' ?>><?php if ($color): ?><span class="swatch <?= "$name-$k" ?>" aria-hidden="true"></span><?php endif ?> <?= h($text) ?></label><?php endforeach ?>
+            </div></fieldset>
+        <?php }; ?>
+        <h1>Design: <?= h($s['name']) ?></h1>
+        <form class="card form" method="post" action="<?= h($url) ?>" data-guard><?= csrf_field() ?>
+            <?php $radios('theme', 'Hintergrund', TV_THEMES, true); $radios('accent', 'Akzentfarbe', TV_ACCENTS, true); $radios('size', 'Schriftgröße der Inhalte', TV_SIZES, false) ?>
+            <fieldset class="wide"><legend>Ruhebild</legend><div class="choices">
+                <label class="choice"><input type="checkbox" name="clock" value="1"<?= $d['clock'] ? ' checked' : '' ?>> Uhr und Datum</label>
+                <label class="choice"><input type="checkbox" name="qr" value="1"<?= $d['qr'] ? ' checked' : '' ?>> QR-Code zur Fernbedienung</label></div></fieldset>
+            <label class="wide">Eigener Text im Ruhebild<input name="text" maxlength="80" value="<?= h($d['text']) ?>" placeholder="z. B. Teamsitzung am Freitag um 16 Uhr" autocomplete="off"></label>
+            <div class="buttons wide"><button class="btn primary" name="aktion" value="design">Speichern</button><button class="btn" name="aktion" value="standard">Standard wiederherstellen</button></div>
+        </form>
+        <h2>Hintergrundbild im Ruhebild</h2>
+        <form class="card" method="post" action="<?= h($url) ?>" enctype="multipart/form-data" data-photo><?= csrf_field() ?><input type="hidden" name="aktion" value="bild">
+            <label class="btn filebtn"><?= $image ? 'Anderes Bild auswählen' : 'Bild auswählen' ?><input type="file" accept="image/*"></label>
+            <p class="error" role="alert" hidden></p><p class="hint">Am besten im Querformat. Das Bild erscheint abgeschwächt, damit die Schrift lesbar bleibt. Es bleibt gespeichert, bis Sie es entfernen.</p></form>
+        <?php if ($image): ?><form method="post" action="<?= h($url) ?>"><?= csrf_field() ?><button class="btn" name="aktion" value="bildweg">Bild entfernen</button></form><?php endif;
+    });
+}
+
+function design_action(array $s, string $action): ?string
+{
+    if ($action === 'bild') {
+        [$file, $err] = uploaded_photo();
+        if ($err !== null) {
+            return $err;
+        }
+        $st = db()->prepare('INSERT INTO screen_images (screen_id, name, data) VALUES (?, ?, ?) ON CONFLICT(screen_id) DO UPDATE SET name = excluded.name, data = excluded.data');
+        $st->bindValue(1, $s['id'], PDO::PARAM_INT);
+        $st->bindValue(2, bin2hex(random_bytes(8)));
+        $st->bindValue(3, file_get_contents($file), PDO::PARAM_LOB);
+        $st->execute();
+        return null;
+    }
+    if ($action === 'bildweg') {
+        q('DELETE FROM screen_images WHERE screen_id = ?', [$s['id']]);
+        return null;
+    }
+    $new = [];
+    if ($action !== 'standard') {
+        $new = ['theme' => post('theme'), 'accent' => post('accent'), 'size' => post('size'), 'clock' => post('clock') === '1', 'qr' => post('qr') === '1', 'text' => preg_replace('/\s+/u', ' ', post('text'))];
+        if ($action !== 'design' || !isset(TV_THEMES[$new['theme']], TV_ACCENTS[$new['accent']], TV_SIZES[$new['size']])) {
+            return 'Bitte eine Auswahl aus der Liste treffen.';
+        }
+        if (mb_strlen($new['text']) > 80) {
+            return 'Der Text darf höchstens 80 Zeichen lang sein.';
+        }
+    }
+    q('UPDATE screens SET design = ? WHERE id = ?', [$new ? json_encode($new, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE) : '', $s['id']]);
+    return null;
+}
+
 /* ---------- Inhalt für den Fernseher ---------- */
 
 /** Baut den Bildschirminhalt. Gibt [Art, Überschrift für die Fernbedienung, HTML] zurück. */
@@ -256,10 +336,14 @@ function tv_idle(array $s): void
         $list = array_values(array_filter($list, fn ($a) => $a['status'] !== 'Erledigt')); // Platz für das, was noch kommt
     }
     $more = count($list) - 7;
+    $d = screen_design($s);
+    $image = val('SELECT name FROM screen_images WHERE screen_id = ?', [$s['id']]);
     // Bild minütlich leicht verschieben, damit sich nichts einbrennt ?>
+    <?php if ($image): ?><img class="tv-bg" src="<?= h(url('tv', ['bild' => $image])) ?>" alt=""><?php endif ?>
     <div class="tv-idle shift-<?= (int) date('i') % 4 ?>">
-        <div class="tv-now"><p class="tv-clock"><?= date('H:i') ?></p><p><?= h(weekday(date('Y-m-d')) . ', ' . date('j') . '. ' . MONTHS[(int) date('n') - 1]) ?></p>
-            <div class="tv-qr"><?= qr_svg(tv_origin(url('fernseher', ['id' => $s['id']]))) ?></div><p class="tv-hint">Mit dem Handy steuern</p></div>
+        <?php if ($d['clock'] || $d['qr'] || $d['text'] !== ''): ?><div class="tv-now"><?php if ($d['text'] !== ''): ?><p class="tv-own"><?= h($d['text']) ?></p><?php endif ?>
+            <?php if ($d['clock']): ?><p class="tv-clock"><?= date('H:i') ?></p><p><?= h(weekday(date('Y-m-d')) . ', ' . date('j') . '. ' . MONTHS[(int) date('n') - 1]) ?></p><?php endif ?>
+            <?php if ($d['qr']): ?><div class="tv-qr"><?= qr_svg(tv_origin(url('fernseher', ['id' => $s['id']]))) ?></div><p class="tv-hint">Mit dem Handy steuern</p><?php endif ?></div><?php endif ?>
         <?php if ($s['plan']): ?><section><h2>Heute</h2>
             <?php if (!$list): ?><p class="tv-hint">Keine Termine</p><?php endif ?>
             <ul class="tv-plan"><?php foreach (array_slice($list, 0, 7) as $a): ?><li<?= $a['status'] === 'Erledigt' ? ' class="done"' : '' ?>><b><?= h($a['start']) ?></b><span><strong><?= h($a['title']) ?></strong><small><?= h(appointment_car($a)) ?></small></span></li><?php endforeach ?></ul><?php if ($more > 0): ?><p class="tv-hint">und <?= $more ?> weitere</p><?php endif ?></section><?php endif ?>
@@ -280,6 +364,16 @@ function page_tv(): void
     $found = $token !== '' ? val('SELECT id FROM screens WHERE token_hash = ?', [hash('sha256', $token)]) : false;
     $s = $found ? screen((int) $found) : null;
 
+    if (get('bild') !== '') {
+        $img = $s ? row('SELECT data FROM screen_images WHERE screen_id = ? AND name = ?', [$s['id'], get('bild')]) : null;
+        if (!$img) {
+            http_response_code(404);
+            return;
+        }
+        header('Content-Type: image/jpeg');
+        echo $img['data'];
+        return;
+    }
     if (get('foto') !== '') {
         $file = photo_dir() . '/' . ($s['photo'] ?? '');
         if (!$s || $s['photo'] === '' || !hash_equals($s['photo'], get('foto')) || !is_file($file)) {
@@ -311,7 +405,8 @@ function page_tv(): void
     if ($token !== '') {
         setcookie(tv_cookie(), $token, ['expires' => time() + 400 * 86400, 'path' => '/', 'secure' => is_https(), 'httponly' => true, 'samesite' => 'Strict']);
     }
-    $state = ['key' => $key, 'name' => $name, 'pos' => (int) ($s['pos'] ?? 0), 'zoom' => (int) ($s['zoom'] ?? 0), 'version' => asset('tv.js') . asset('tv.css')];
+    $look = screen_design($s ?? ['design' => '']);
+    $state = ['key' => $key, 'name' => $name, 'pos' => (int) ($s['pos'] ?? 0), 'zoom' => (int) ($s['zoom'] ?? 0), 'size' => $look['size'], 'look' => "theme-{$look['theme']} accent-{$look['accent']}", 'version' => asset('tv.js') . asset('tv.css')];
     if (get('teil') === '1') {
         header('Content-Type: application/json; charset=utf-8');
         echo json_encode($state + (get('k') === $key ? [] : ['html' => $html]), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
@@ -327,7 +422,7 @@ function page_tv(): void
     <link rel="icon" href="assets/icon.png">
     <script src="<?= h(asset('tv.js')) ?>" defer></script>
 </head>
-<body data-version="<?= h($state['version']) ?>">
+<body class="<?= h($state['look']) ?>" data-version="<?= h($state['version']) ?>">
     <header><span><?= h(setting('shop', 'Werkstatt')) ?></span><span id="name"></span></header>
     <main id="bild"></main>
     <footer><span id="lage"></span><span id="offline" hidden>Keine Verbindung zum Server</span></footer>
@@ -437,7 +532,7 @@ function page_fernseher(): void
                 <label>Code vom Fernseher<input name="c" required maxlength="9" class="upper" placeholder="z. B. K7PM-3XQA" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
                 <button class="btn primary">Weiter</button></form>
         </section>
-        <?php if (is_admin()): ?><p class="hint">Namen, Ruhezeit und Entfernen finden Sie in der <a href="<?= h(url('verwaltung') . '#fernseher') ?>">Verwaltung</a>.</p><?php endif ?>
+        <?php if (is_admin()): ?><p class="hint">Zum Löschen den Fernseher oben antippen. Namen und Ruhezeit ändern Sie in der <a href="<?= h(url('verwaltung') . '#fernseher') ?>">Verwaltung</a>.</p><?php endif ?>
     <?php });
 }
 
@@ -476,19 +571,29 @@ function screen_action(array $s, string $action): ?string
     return 'Unbekannte Aktion.';
 }
 
-/** Nimmt ein im Browser verkleinertes Foto an. Es liegt nur auf dem Server, solange der Fernseher es zeigt. */
-function screen_photo(array $s): ?string
+/** Prüft ein im Browser verkleinertes Foto. Gibt [Datei, Fehler] zurück. */
+function uploaded_photo(): array
 {
     $f = $_FILES['foto'] ?? null;
     if (!is_array($f) || !is_string($f['tmp_name'] ?? null) || $f['error'] !== UPLOAD_ERR_OK || $f['size'] > PHOTO_MAX) {
-        return 'Das Foto konnte nicht übertragen werden.';
+        return ['', 'Das Foto konnte nicht übertragen werden.'];
     }
     $info = @getimagesize($f['tmp_name']);
     if (!$info || $info[2] !== IMAGETYPE_JPEG || $info[0] > 4000 || $info[1] > 4000) {
-        return 'Dieses Bildformat wird nicht unterstützt.';
+        return ['', 'Dieses Bildformat wird nicht unterstützt.'];
+    }
+    return [$f['tmp_name'], null];
+}
+
+/** Zeigt ein Foto. Es liegt nur auf dem Server, solange der Fernseher es zeigt. */
+function screen_photo(array $s): ?string
+{
+    [$file, $err] = uploaded_photo();
+    if ($err !== null) {
+        return $err;
     }
     $name = bin2hex(random_bytes(16)) . '.jpg';
-    if (!move_uploaded_file($f['tmp_name'], photo_dir() . "/$name")) {
+    if (!move_uploaded_file($file, photo_dir() . "/$name")) {
         return 'Das Foto konnte nicht gespeichert werden.';
     }
     screen_show($s, 'foto', null, $name);
@@ -536,6 +641,28 @@ function remote_control(array $s): void
                 <form method="post" action="<?= h($url) ?>"><?= csrf_field() ?><input type="hidden" name="art" value="termin"><input type="hidden" name="ziel" value="<?= (int) $t['id'] ?>"><button class="btn" name="aktion" value="zeigen" aria-label="Zeigen: <?= h($t['title']) ?>">Zeigen</button></form></div><?php endforeach ?>
             <?php foreach (['kunden' => 'Fahrzeug suchen', 'resets' => 'Service-Reset suchen', 'tipps' => 'Tipps & Tricks suchen'] as $p => $label): ?><a class="row" href="<?= h(url($p)) ?>"><span class="grow"><?= h($label) ?></span><span aria-hidden="true">›</span></a><?php endforeach ?>
         </div>
+        <h2>Bildschirm</h2>
+        <div class="buttons"><a class="btn" href="<?= h(url('fernseherdesign', ['id' => $s['id']])) ?>">Design anpassen</a>
+            <?php if (is_admin()): ?><a class="btn danger" href="<?= h(url('fernseherweg', ['id' => $s['id']])) ?>">Bildschirm löschen</a><?php endif ?></div>
+    <?php });
+}
+
+function page_fernseherweg(): void
+{
+    require_admin();
+    $s = screen(get_id()) ?? fail(404, 'Diesen Fernseher gibt es nicht mehr.');
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        delete_screen($s);
+        audit('Gelöscht', 'fernseher', (int) $s['id']);
+        flash("„{$s['name']}“ wurde gelöscht.");
+        redirect(url('fernseher'));
+    }
+    render('Bildschirm löschen', function () use ($s) { ?>
+        <div class="card narrow"><h1>Bildschirm löschen?</h1>
+            <p><strong><?= h($s['name']) ?></strong> verliert sofort den Zugang, auch sein Design wird gelöscht. Termine und Checklisten bleiben erhalten.</p>
+            <p>Ist das Gerät noch eingeschaltet, zeigt es danach wieder einen Code zum Koppeln.</p>
+            <form method="post" action="<?= h(url('fernseherweg', ['id' => $s['id']])) ?>" class="buttons"><?= csrf_field() ?>
+                <button class="btn danger solid">Endgültig löschen</button><a class="btn" href="<?= h(url('fernseher', ['id' => $s['id']])) ?>">Abbrechen</a></form></div>
     <?php });
 }
 
@@ -551,21 +678,16 @@ function screens_admin(): void
                 <label>Name<input name="name" required maxlength="40" value="<?= h($s['name']) ?>"></label>
                 <label>Zurück zum Ruhebild nach<select name="idle_min"><?php foreach (TV_IDLE as $min => $label): ?><option value="<?= $min ?>"<?= (int) $s['idle_min'] === $min ? ' selected' : '' ?>><?= $label ?></option><?php endforeach ?></select></label>
                 <label>Tagesplan im Ruhebild<select name="plan"><option value="1">Anzeigen, ohne Kundennamen</option><option value="0"<?= $s['plan'] ? '' : ' selected' ?>>Nicht anzeigen</option></select></label>
-                <div class="buttons wide"><button class="btn primary" name="aktion" value="fernseher">Speichern</button><button class="btn danger" name="aktion" value="fernseherweg">Sperren und entfernen</button></div>
+                <div class="buttons wide"><button class="btn primary" name="aktion" value="fernseher">Speichern</button><a class="btn" href="<?= h(url('fernseherdesign', ['id' => $s['id']])) ?>">Design</a><a class="btn danger" href="<?= h(url('fernseherweg', ['id' => $s['id']])) ?>">Löschen</a></div>
             </form></details>
     <?php endforeach ?></div>
 <?php }
 
-function screens_admin_action(string $action): ?string
+function screens_admin_action(): ?string
 {
     $s = row('SELECT * FROM screens WHERE id = ?', [(int) post('id')]);
     if (!$s) {
         return 'Diesen Fernseher gibt es nicht mehr.';
-    }
-    if ($action === 'fernseherweg') {
-        delete_screen($s);
-        audit('Fernseher entfernt', 'fernseher', (int) $s['id']);
-        return null;
     }
     $name = post('name');
     $error = match (true) {

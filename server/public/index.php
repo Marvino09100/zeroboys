@@ -104,6 +104,8 @@ try {
         'loeschen' => page_loeschen(),
         'datenauskunft' => page_datenauskunft(),
         'fernseher' => page_fernseher(),
+        'fernseherdesign' => page_fernseherdesign(),
+        'fernseherweg' => page_fernseherweg(),
         'koppeln' => page_koppeln(),
         'verwaltung' => page_verwaltung(),
         'backup' => page_backup(),
