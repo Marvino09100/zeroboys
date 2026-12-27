@@ -132,13 +132,29 @@ function migrate(PDO $p): void
             due TEXT NOT NULL, way TEXT NOT NULL, at TEXT NOT NULL, user_id INTEGER REFERENCES users(id));
         CREATE INDEX reminders_vehicle ON reminders(vehicle_id);
         ",
+        // Rolle Manager: SQLite kann eine Prüfregel nur durch Neuaufbau der Tabelle ändern
+        5 => "
+        CREATE TABLE users_neu (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+            name TEXT NOT NULL, password_hash TEXT NOT NULL, role TEXT NOT NULL CHECK (role IN ('admin','manager','mitarbeiter')),
+            active INTEGER NOT NULL DEFAULT 1, must_change INTEGER NOT NULL DEFAULT 0,
+            epoch INTEGER NOT NULL DEFAULT 1, last_login TEXT, created_at TEXT NOT NULL,
+            totp_secret TEXT NOT NULL DEFAULT '', totp_last INTEGER NOT NULL DEFAULT 0);
+        INSERT INTO users_neu (id, username, name, password_hash, role, active, must_change, epoch, last_login, created_at, totp_secret, totp_last)
+            SELECT id, username, name, password_hash, role, active, must_change, epoch, last_login, created_at, totp_secret, totp_last FROM users;
+        DROP TABLE users;
+        ALTER TABLE users_neu RENAME TO users;
+        ",
     ];
     if ((int) $p->query('PRAGMA user_version')->fetchColumn() >= max(array_keys($steps))) {
         return;
     }
     // Sperre holen und erneut prüfen, falls zwei Aufrufe gleichzeitig kommen.
+    // Fremdschlüssel ruhen dabei, sonst löscht der Neuaufbau einer Tabelle abhängige Daten (geht nur außerhalb der Transaktion).
+    $p->exec('PRAGMA foreign_keys = OFF');
     $p->exec('BEGIN IMMEDIATE');
     try {
+        $broken = count($p->query('PRAGMA foreign_key_check')->fetchAll());
         $have = (int) $p->query('PRAGMA user_version')->fetchColumn();
         foreach ($steps as $nr => $sql) {
             if ($nr > $have) {
@@ -146,10 +162,15 @@ function migrate(PDO $p): void
                 $p->exec("PRAGMA user_version = $nr");
             }
         }
+        if (count($p->query('PRAGMA foreign_key_check')->fetchAll()) > $broken) {
+            throw new RuntimeException('Datenbank-Update abgebrochen: Verknüpfungen passen nicht.');
+        }
         $p->exec('COMMIT');
     } catch (Throwable $e) {
         $p->exec('ROLLBACK');
         throw $e;
+    } finally {
+        $p->exec('PRAGMA foreign_keys = ON');
     }
 }
 

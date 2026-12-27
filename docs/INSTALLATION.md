@@ -11,7 +11,7 @@ Voraussetzung: PHP 8.1 oder neuer mit `pdo_sqlite`, `mbstring`, `openssl` und `z
    Das ist wichtig: Nur so liegt die Datenbank außerhalb des Web-Bereichs. Liegt sie innerhalb, sperrt sich das System selbst.
 5. **PHP-Version** 8.1 oder neuer wählen: *PHP-Einstellungen*.
 6. **Einrichten:** Die Subdomain im Browser öffnen. Der Einrichtungscode steht in `wis/data/einrichtungscode.txt` (im Dateimanager öffnen). Danach Werkstattname und Administratorkonto festlegen und einen Passkey oder eine Authenticator-App einrichten.
-7. **Mitarbeiter anlegen** unter *Verwaltung*. Jede Person sollte ein eigenes Konto haben. Bei der ersten Anmeldung richtet sie selbst Passwort und zweiten Faktor ein.
+7. **Mitarbeiter anlegen** unter *Verwaltung*. Jede Person sollte ein eigenes Konto mit passender Rolle haben (Mitarbeiter, Manager oder Administrator). Bei der ersten Anmeldung richtet sie selbst Passwort und zweiten Faktor ein.
 
 8. **Rechtliche Dokumente** ausfüllen, bevor echte Kunden erfasst werden: *Verwaltung → Rechtliche Dokumente → Firmenangaben*. Danach der „Checkliste vor dem ersten Kunden“ folgen.
 
@@ -75,7 +75,7 @@ Eingebaut:
 - Zugriff nur mit Konto über HTTPS. Passwörter werden nur als Hash gespeichert.
 - Zweiter Faktor für alle Konten Pflicht: Passkey oder Authenticator-App, dazu einmalige Notfallcodes.
 - Sperre nach 5 Fehlversuchen für 15 Minuten. Automatische Abmeldung nach 2 Stunden ohne Aktivität.
-- Mitarbeiter dürfen anlegen und bearbeiten. Löschen, Datenauskunft und Backup sind Administratoren vorbehalten.
+- Drei Rollen: Mitarbeiter legen an und bearbeiten. Manager dürfen zusätzlich löschen, Datenauskunft und Löschprüfung nutzen. Konten, Backup, Protokoll und Firmenangaben sind Administratoren vorbehalten.
 - Protokoll über Anmeldungen und Änderungen.
 - Schutz gegen SQL-Injection, eingeschleusten Code (XSS, CSP) und gefälschte Anfragen (CSRF).
 - Gleichzeitige Änderungen überschreiben sich nicht gegenseitig.

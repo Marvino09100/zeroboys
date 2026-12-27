@@ -268,7 +268,7 @@ function legal_content(string $key): array
                     ['Zugang', 'Persönliche Konten. Passwörter mit mindestens 10 Zeichen, nur als Hash gespeichert. Wechsel des Startpassworts wird erzwungen. Sperre für 15 Minuten nach 5 Fehlversuchen.'],
                     ['Zweiter Faktor', 'Für alle Konten verpflichtend: Passkey (WebAuthn, mit PIN, Fingerabdruck oder Gesicht am Gerät) oder Authenticator-App (TOTP). Ohne zweiten Faktor kein Zugriff auf Daten. Notfallcodes gelten einmal und sind nur als Hash gespeichert. Das Geheimnis der Authenticator-App ist verschlüsselt, der Schlüssel ist nicht in den vom System erstellten Backups enthalten.'],
                     ['Sitzungen', 'Abmeldung nach 2 Stunden ohne Aktivität und spätestens nach 12 Stunden. Passwortwechsel und Sperre beenden bestehende Sitzungen.'],
-                    ['Berechtigungen', 'Zwei Rollen. Löschen, Datenauskunft, Backup und Benutzerverwaltung nur für Administratoren.'],
+                    ['Berechtigungen', 'Drei Rollen. Mitarbeiter legen an und bearbeiten. Löschen, Löschprüfung und Datenauskunft nur für Manager und Administratoren. Backup, Protokoll, Firmenangaben und Benutzerverwaltung nur für Administratoren.'],
                     ['Übertragung', 'Nur über HTTPS. Unverschlüsselte Aufrufe werden umgeleitet.'],
                     ['Nachvollziehbarkeit', 'Protokoll über Anmeldungen, Fehlversuche, Anlegen, Ändern, Löschen, Auskunft und Backup-Download mit Zeit und Benutzer.'],
                     ['Richtigkeit', 'Schutz davor, dass gleichzeitige Bearbeitungen sich überschreiben. Prüfung der Eingaben.'],
@@ -334,7 +334,7 @@ function legal_content(string $key): array
                 ['box', 'Tragen Sie im System keine Angaben ein, die nur als Rechnung oder Geschäftsbrief aufzubewahren sind. Ist die Historie im Einzelfall selbst steuerlich aufbewahrungspflichtig, etwa als einziger Leistungsnachweis zur Rechnung, gilt dafür die längere Frist. Klären Sie das mit Ihrer Steuerberatung.'],
                 ['h', '2. Ablauf der jährlichen Löschprüfung'],
                 ['ul', [
-                    'Im Januar öffnet ein Administrator „Rechtliche Dokumente“ und dort „Löschprüfung“. Das System listet Kunden ohne Vorgang innerhalb der Frist.',
+                    'Im Januar öffnet ein Manager oder Administrator „Rechtliche Dokumente“ und dort „Löschprüfung“. Das System listet Kunden ohne Vorgang innerhalb der Frist.',
                     'Je Kunde prüfen: Gibt es einen offenen Auftrag, Streit, eine laufende Garantie oder eine Aufbewahrungspflicht? Falls ja, Grund in den Notizen festhalten und im Folgejahr erneut prüfen.',
                     'Andernfalls Kunde löschen. Fahrzeuge und Historie werden mit gelöscht. Das System protokolliert den Vorgang ohne Namen.',
                     'Zugehörige Papierunterlagen und Dateien außerhalb des Systems ebenfalls löschen, soweit keine Frist läuft.',
@@ -518,7 +518,7 @@ function legal_content(string $key): array
                     'Antwort kostenlos auf sicherem Weg senden und Kopie ablegen.',
                 ]],
                 ['h', '2. Auskunft'],
-                ['p', 'Kunde öffnen, „Datenauskunft“ anklicken (Administrator) und die Datei mitsenden. Zusätzlich die Kundenseite drucken, wenn der Kunde eine lesbare Fassung möchte. Angaben über andere Personen in Notizen vorher prüfen und nötigenfalls schwärzen.'],
+                ['p', 'Kunde öffnen, „Datenauskunft“ anklicken (Manager oder Administrator) und die Datei mitsenden. Zusätzlich die Kundenseite drucken, wenn der Kunde eine lesbare Fassung möchte. Angaben über andere Personen in Notizen vorher prüfen und nötigenfalls schwärzen.'],
                 ['box', "Guten Tag,\n\nSie haben am ____________ Auskunft über Ihre Daten verlangt. In der Anlage finden Sie eine Kopie der Daten, die wir über Sie gespeichert haben. Zwecke, Rechtsgrundlagen, Empfänger, Speicherdauer, Herkunft der Daten und Ihre Rechte, einschließlich des Beschwerderechts, entnehmen Sie bitte den beigefügten Datenschutzhinweisen. Konkret haben folgende Empfänger Daten von Ihnen erhalten: ____________. Eine automatisierte Entscheidungsfindung findet nicht statt.\n\n$close"],
                 ['p', 'Sind keine Daten vorhanden: „Wir haben keine Daten zu Ihrer Person gespeichert, außer Ihrer Anfrage und dieser Antwort.“'],
                 ['h', '3. Berichtigung'],
@@ -726,7 +726,7 @@ function page_rechtliches(): void
     $missing = legal_missing();
     render('Rechtliche Dokumente', function () use ($data, $err, $missing) { ?>
         <div class="head"><h1>Rechtliche Dokumente</h1>
-            <?php if (is_admin()): ?><a class="btn" href="<?= h(url('loeschpruefung')) ?>">Löschprüfung</a><?php endif ?>
+            <?php if (can_manage()): ?><a class="btn" href="<?= h(url('loeschpruefung')) ?>">Löschprüfung</a><?php endif ?>
             <a class="btn primary" href="<?= h(url('dokument', ['alle' => 1])) ?>" download>Alle herunterladen</a></div>
         <?php if (is_admin()): ?>
             <?php if ($missing): ?><p class="flash warn">Noch fehlen Firmenangaben. In den Dokumenten sind die Lücken gelb markiert.</p>
@@ -791,7 +791,7 @@ function page_datenschutz(): void
 /** Kunden, deren letzter Vorgang so lange zurückliegt, dass die Löschung zu prüfen ist. */
 function page_loeschpruefung(): void
 {
-    require_admin();
+    require_manager();
     $cut = ((int) date('Y') - RETENTION_YEARS) . '-01-01';
     // Letzter Vorgang: Neuanlage von Kunde oder Fahrzeug, jüngster Eintrag oder Termin. Reine Korrekturen verlängern nicht.
     $list = rows("SELECT * FROM (SELECT c.*, MAX(substr(c.created_at, 1, 10),

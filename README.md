@@ -10,7 +10,7 @@ Webanwendung für Kfz-Werkstätten mit Windows-Desktopanwendung. Beide arbeiten 
 | Service-Reset | Schritt-für-Schritt-Anleitungen je Hersteller und Modell |
 | Tipps & Tricks | Werkstattwissen nach Bereich und Hersteller |
 | Start | Schnellsuche und fällige HU- und Servicetermine |
-| Verwaltung | Mitarbeiterkonten, Backup, Protokoll (nur Administratoren) |
+| Verwaltung | Mitarbeiterkonten, Backup, Protokoll (nur Administratoren). Rollen: Mitarbeiter, Manager, Administrator |
 | Rechtliche Dokumente | Datenschutzunterlagen, aus Ihren Firmenangaben gefüllt, als Word-Datei oder PDF, dazu jährliche Löschprüfung |
 
 ## Aufbau
@@ -21,6 +21,7 @@ Webanwendung für Kfz-Werkstätten mit Windows-Desktopanwendung. Beide arbeiten 
 - `tests/mobile.js`: Test der Handy- und Tabletansicht
 - `tests/legal.js`: Test der rechtlichen Dokumente
 - `tests/calendar.js`: Test von Terminkalender und Erinnerungen
+- `tests/roles.js`: Test der Rollen und des Datenbank-Updates
 - `tests/mfa.js`: Test von Passkeys, Authenticator-App und Notfallcodes
 
 Installation: **[docs/INSTALLATION.md](docs/INSTALLATION.md)**

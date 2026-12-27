@@ -4,7 +4,7 @@ declare(strict_types=1);
 function actions(string $typ, array $r): void
 { ?>
     <a class="btn" href="<?= h(url('formular', ['typ' => $typ, 'id' => $r['id']])) ?>">Bearbeiten</a>
-    <?php if (is_admin()): ?><a class="btn danger" href="<?= h(url('loeschen', ['typ' => $typ, 'id' => $r['id']])) ?>">Löschen</a><?php endif;
+    <?php if (can_manage()): ?><a class="btn danger" href="<?= h(url('loeschen', ['typ' => $typ, 'id' => $r['id']])) ?>">Löschen</a><?php endif;
 }
 
 /* ---------- Start ---------- */
@@ -151,7 +151,7 @@ function page_kunde(): void
         crumbs(['Kunden' => url('kunden'), customer_name($c) => null]); ?>
         <div class="head"><h1><?= h(customer_name($c)) ?></h1>
             <button class="btn" type="button" data-print>Drucken</button>
-            <?php if (is_admin()): ?><a class="btn" href="<?= h(url('datenauskunft', ['id' => $c['id']])) ?>">Datenauskunft</a><?php endif ?>
+            <?php if (can_manage()): ?><a class="btn" href="<?= h(url('datenauskunft', ['id' => $c['id']])) ?>">Datenauskunft</a><?php endif ?>
             <?php actions('kunde', $c) ?>
         </div>
         <section class="card">
@@ -454,7 +454,7 @@ function new_appointment(array $data): array
 
 function page_loeschen(): void
 {
-    require_admin();
+    require_manager();
     $typ = get('typ');
     $e = entity($typ);
     $r = find_or_404($typ, get_id());
@@ -497,7 +497,7 @@ function page_loeschen(): void
 /** Alle gespeicherten Daten eines Kunden, für Auskunftsanfragen nach Art. 15 DSGVO. */
 function page_datenauskunft(): void
 {
-    require_admin();
+    require_manager();
     $c = find_or_404('kunde', get_id());
     $label = function (string $typ, array $r): array {
         $out = [];
@@ -672,15 +672,16 @@ function page_verwaltung(): void
     render('Verwaltung', function () use ($users, $log, $files) { ?>
         <div class="head"><h1>Verwaltung</h1><a class="btn" href="<?= h(url('rechtliches')) ?>">Rechtliche Dokumente</a></div>
         <h2>Mitarbeiter</h2>
+        <p class="hint"><b>Mitarbeiter</b> legen Kunden, Termine, Tipps und Service-Resets an und bearbeiten sie, löschen aber nichts. <b>Manager</b> dürfen dort zusätzlich löschen, Datenauskunft und Löschprüfung nutzen. <b>Administratoren</b> dürfen alles, auch diese Verwaltung.</p>
         <div class="card list">
             <?php foreach ($users as $u): ?>
                 <details class="row-details">
                     <summary><span class="grow"><strong><?= h($u['name']) ?></strong> <small><?= h($u['username']) ?></small></span>
-                        <span class="tag"><?= $u['role'] === 'admin' ? 'Administrator' : 'Mitarbeiter' ?></span><?php if (!$u['active']): ?><span class="tag late">Gesperrt</span><?php endif ?><?php if (!has_factor($u)): ?><span class="tag soon">Zweiter Faktor fehlt</span><?php endif ?>
+                        <span class="tag"><?= h(ROLES[$u['role']]) ?></span><?php if (!$u['active']): ?><span class="tag late">Gesperrt</span><?php endif ?><?php if (!has_factor($u)): ?><span class="tag soon">Zweiter Faktor fehlt</span><?php endif ?>
                         <small><?= $u['last_login'] ? 'zuletzt ' . h(de_date($u['last_login'])) : 'noch nie angemeldet' ?></small></summary>
                     <form method="post" action="<?= h(url('verwaltung')) ?>" class="form"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $u['id'] ?>">
                         <label>Name<input name="name" required maxlength="80" value="<?= h($u['name']) ?>"></label>
-                        <label>Rolle<select name="role"><option value="mitarbeiter">Mitarbeiter</option><option value="admin"<?= $u['role'] === 'admin' ? ' selected' : '' ?>>Administrator</option></select></label>
+                        <label>Rolle<select name="role"><?php foreach (ROLES as $k => $r): ?><option value="<?= $k ?>"<?= $u['role'] === $k ? ' selected' : '' ?>><?= h($r) ?></option><?php endforeach ?></select></label>
                         <label>Zugang<select name="active"><option value="1">Aktiv</option><option value="0"<?= $u['active'] ? '' : ' selected' ?>>Gesperrt</option></select></label>
                         <label>Neues Startpasswort<input type="password" name="password" autocomplete="new-password" placeholder="leer = unverändert"></label>
                         <label>Passkeys und Authenticator-App<select name="faktoren"><option value="">Unverändert</option><option value="weg">Zurücksetzen (Gerät verloren)</option></select></label>
@@ -693,9 +694,9 @@ function page_verwaltung(): void
             <form method="post" action="<?= h(url('verwaltung')) ?>" class="form"><?= csrf_field() ?>
                 <label>Name<input name="name" required maxlength="80"></label>
                 <label>Benutzername<input name="username" required maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
-                <label>Rolle<select name="role"><option value="mitarbeiter">Mitarbeiter</option><option value="admin">Administrator</option></select></label>
+                <label>Rolle<select name="role"><?php foreach (ROLES as $k => $r): ?><option value="<?= $k ?>"><?= h($r) ?></option><?php endforeach ?></select></label>
                 <label>Startpasswort<input type="password" name="password" required minlength="<?= PASSWORD_MIN ?>" autocomplete="new-password"></label>
-                <p class="hint wide">Bei der ersten Anmeldung muss die Person ein eigenes Passwort festlegen und einen Passkey oder eine Authenticator-App einrichten. Mitarbeiter dürfen alles anlegen und bearbeiten, aber nichts löschen.</p>
+                <p class="hint wide">Bei der ersten Anmeldung muss die Person ein eigenes Passwort festlegen und einen Passkey oder eine Authenticator-App einrichten.</p>
                 <div class="buttons wide"><button class="btn primary" name="aktion" value="neu">Anlegen</button></div>
             </form></details>
         <h2>Werkstatt</h2>
@@ -726,7 +727,7 @@ function admin_action(string $action): ?string
         audit('Einstellungen geändert');
         return null;
     }
-    $role = post('role') === 'admin' ? 'admin' : 'mitarbeiter';
+    $role = isset(ROLES[post('role')]) ? post('role') : 'mitarbeiter';
     $pw = post_raw('password');
     if ($action === 'neu') {
         if ($e = account_error(post('username'), post('name')) ?? password_error($pw, post('username'))) {
@@ -754,6 +755,9 @@ function admin_action(string $action): ?string
             return 'Ihr eigenes Passwort ändern Sie unten im Menü über „Passwort ändern“.';
         }
         q('UPDATE users SET name = ?, role = ?, active = ? WHERE id = ?', [post('name'), $role, $active, $id]);
+        if ($role !== $u['role']) {
+            audit('Rolle geändert: ' . ROLES[$role], 'benutzer', $id);
+        }
         if (!$active) {
             reset_factors($id); // Beendet Sitzungen und entfernt nicht mehr benötigte Anmeldedaten
         }

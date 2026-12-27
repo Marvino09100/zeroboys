@@ -52,6 +52,21 @@ function is_admin(): bool
     return (current_user()['role'] ?? '') === 'admin';
 }
 
+const ROLES = ['mitarbeiter' => 'Mitarbeiter', 'manager' => 'Manager', 'admin' => 'Administrator'];
+
+/** Manager und Administratoren: alle Rechte an Kunden, Terminen, Tipps und Service-Resets, auch Löschen. */
+function can_manage(): bool
+{
+    return in_array(current_user()['role'] ?? '', ['admin', 'manager'], true);
+}
+
+function require_manager(): void
+{
+    if (!can_manage()) {
+        fail(403, 'Diese Funktion ist Managern und Administratoren vorbehalten.');
+    }
+}
+
 function require_admin(): void
 {
     if (!is_admin()) {
