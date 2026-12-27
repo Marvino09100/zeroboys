@@ -1,3 +1,4 @@
+@font-face { font-family: "FE Kennzeichen"; src: url("fe-kennzeichen.woff2") format("woff2"); font-display: swap; }
 :root {
   --ink: #17262d; --muted: #56676f; --line: #d5dde0; --bg: #f3f5f6; --card: #fff;
   --side: #17303b; --accent: #0b6478; --accent-dark: #084b5a; --tint: #e3eff2;
@@ -79,7 +80,12 @@ details.card[open] > summary { margin-bottom: 1rem; }
 .tag { display: inline-block; padding: .1rem .55rem; border-radius: 4px; background: var(--tint); color: var(--accent-dark); font-size: .825rem; font-weight: 600; white-space: nowrap; }
 .tag.soon { background: var(--warn-bg); color: var(--warn); }
 .tag.late { background: var(--bad-bg); color: var(--bad); }
-.plate { display: inline-block; border: 1.5px solid #222; border-left: 9px solid #1b4a9c; border-radius: 4px; background: #fff; color: #111; padding: 0 .45rem; font-size: .9rem; font-weight: 700; letter-spacing: .04em; white-space: nowrap; vertical-align: middle; }
+/* Kennzeichen in FE-Schrift, links das blaue Euro-Feld */
+.plate { display: inline-block; border: 1.5px solid #222; border-left: 9px solid #1b4a9c; border-radius: 4px; background: #fff; color: #111; padding: .18rem .4rem .14rem; font: 400 1.15rem/1 "FE Kennzeichen", "Arial Narrow", Arial, sans-serif; white-space: nowrap; vertical-align: middle; }
+h1 .plate { font-size: 1.5rem; }
+.slot .plate { justify-self: start; font-size: .95rem; margin-top: .15rem; }
+input.plate-input { font-family: "FE Kennzeichen", "Arial Narrow", Arial, sans-serif; font-size: 1.35rem; line-height: 1.2; }
+.plate-input::placeholder { color: #9aa8ae; }
 .empty { padding: 1.5rem; border: 1px dashed #a9b8be; border-radius: 8px; color: var(--muted); text-align: center; }
 .pager { display: flex; justify-content: space-between; align-items: center; }
 

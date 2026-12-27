@@ -62,6 +62,13 @@ if (from && until) {
   });
 }
 
+// Kennzeichen sofort einheitlich schreiben, der Server prüft dieselbe Regel (plate_format in db.php).
+document.querySelectorAll('[data-plate]').forEach((i) => i.addEventListener('change', () => {
+  const v = i.value.toUpperCase().trim().replace(/\s+/g, ' '), s = '[ .:·–-]', end = `${s}*([1-9]\\d{0,3})${s}*([EH]?)$`;
+  const m = v.match(new RegExp(`^([A-ZÄÖÜ]{1,3})${s}+([A-Z]{1,2})${end}`)) || v.match(new RegExp(`^([A-ZÄÖÜ]{3})([A-Z]{2})${end}`));
+  i.value = m ? `${m[1]} ${m[2]} ${m[3]}${m[4]}` : v;
+}));
+
 // Text der Erinnerung kopieren
 document.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', () => {
   document.querySelector(b.dataset.copy).select();

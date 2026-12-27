@@ -72,7 +72,7 @@ const PW = 'Schraube-Lampe-77';
     await fill({ make: 'Volkswagen', model: 'Golf VII', plate: 'k-ab 1234', vin: 'wvwzzz1kz8w000001', km: '120.000', hu: '2020-03', engine: '2.0 TDI', fuel: 'Diesel', first_reg: '2016-05-04' });
     await shot('formular');
     await save();
-    assert.match(await body(), /K-AB 1234/);
+    assert.match(await body(), /K AB 1234/);
     assert.match(await body(), /120\.000 km/);
     const auto = p.url();
     ok('Neues Auto beim Kunden');

@@ -37,7 +37,7 @@ function entity(string $typ): array
             'fields' => [
                 'make' => ['Hersteller', 'make', 60, ['required' => true]],
                 'model' => ['Modell', 'text', 80, ['required' => true]],
-                'plate' => ['Kennzeichen', 'text', 15, ['upper' => true, 'ph' => 'B-AB 1234']],
+                'plate' => ['Kennzeichen', 'plate', 15, ['upper' => true, 'ph' => 'HGW M 201', 'hint' => 'Mit Leerzeichen zwischen Ort, Buchstaben und Zahl']],
                 'vin' => ['Fahrgestellnummer (FIN)', 'vin', 17, ['upper' => true]],
                 'hsn' => ['HSN (Schlüssel 2.1)', 'text', 4, ['upper' => true]],
                 'tsn' => ['TSN (Schlüssel 2.2)', 'text', 10, ['upper' => true]],
@@ -128,6 +128,9 @@ function read_fields(array $fields): array
         if (!empty($o['upper'])) {
             $v = mb_strtoupper($v);
         }
+        if ($type === 'plate') {
+            $v = plate_format($v);
+        }
         if ($type === 'number') {
             $v = str_replace(['.', ' '], '', $v); // "120.000" ist im Deutschen 120000
         }
@@ -149,6 +152,8 @@ function read_fields(array $fields): array
             $err[$name] = 'Bitte eine ganze Zahl eingeben.';
         } elseif ($type === 'date' && !valid_date($v)) {
             $err[$name] = 'Bitte ein gültiges Datum eingeben.';
+        } elseif ($type === 'plate' && plate_unclear($v)) {
+            $err[$name] = 'Bitte mit Leerzeichen zwischen Ort und Buchstaben eingeben, z. B. HGW M 201.';
         } elseif ($type === 'time' && !preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $v)) {
             $err[$name] = 'Bitte eine Uhrzeit eingeben, z. B. 08:30.';
         } elseif ($type === 'month' && !valid_date("$v-01")) {

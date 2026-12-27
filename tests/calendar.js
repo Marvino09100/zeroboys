@@ -15,7 +15,7 @@ db(`$h = password_hash('${PW}', PASSWORD_DEFAULT); foreach (['chef' => 'admin', 
 $n = now(); $hu = date('Y-m');
 foreach ([['Frau','Anna','Ärmel & Söhne','a+b@example.org','2026-01-02','E-Mail, Telefon'],['Herr','Bernd','Ohne','b@example.org','',''],['','Cem','Unklar','c@example.org','2026-01-02','E-Mail, kein Telefon'],['','Dora','Fern','d@example.org','2026-01-02','SMS'],['','Emil','Spaet','e@example.org','2026-01-02','E-Mail']] as $i => $c) {
   q('INSERT INTO customers (salutation,first_name,last_name,email,consent_date,consent_ways,mobile,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)', [...$c, '0171 555' . $i, $n, $n]);
-  q('INSERT INTO vehicles (customer_id,make,model,plate,hu,km,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)', [$i + 1, 'Opel', "Modell$i", "K-X $i", $i === 4 ? date('Y-m', strtotime('first day of +3 months')) : $hu, 50000, $n, $n]);
+  q('INSERT INTO vehicles (customer_id,make,model,plate,hu,km,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)', [$i + 1, 'Opel', "Modell$i", "K X $i", $i === 4 ? date('Y-m', strtotime('first day of +3 months')) : $hu, 50000, $n, $n]);
 }
 q("INSERT INTO history (vehicle_id,date,kind,title,next_date,next_km,created_at,updated_at) VALUES (1,'2025-01-01','Service','Alt',?,50000,?,?)", [date('Y-m-d', strtotime('+10 days')), $n, $n]);
 q("INSERT INTO appointments (date,start,until,title,kind,guest,created_at,updated_at) VALUES ('2020-01-01','08:00','09:00','uralt','Service','Fremd',?,?)", [$n, $n]);
@@ -44,7 +44,7 @@ const ok = (n) => console.log('ok  ' + n);
     await save(); assert.match(await text(), /Kunden auswählen oder hier einen Namen/);
     await p.locator('#pick').pressSequentially('kx1'); await p.waitForSelector('.pick');
     await p.locator('#pick').press('Enter');
-    assert.match(await p.locator('.picked').innerText(), /Bernd Ohne · Opel Modell1 K-X 1/);
+    assert.match(await p.locator('.picked').innerText(), /Bernd Ohne · Opel Modell1 K X 1/);
     assert(await p.locator('#f-guest').isHidden());
     await p.fill('[name=start]', '14:00'); await p.fill('[name=until]', '13:00');
     await save(); assert.match(await text(), /Ende muss nach dem Beginn/);

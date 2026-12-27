@@ -339,10 +339,11 @@ function field(string $name, array $f, string $value, ?string $error): void
         $html = match ($type) {
             'number' => 'type="text" inputmode="numeric"',
             'make' => 'type="text" list="hersteller" autocomplete="off"',
+            'plate' => 'type="text" autocomplete="off" spellcheck="false" data-plate',
             'vin' => 'type="text" autocomplete="off" spellcheck="false"',
             default => 'type="' . $type . '" autocomplete="off"',
         };
-        echo "<input $attr $html" . (in_array($type, ['date', 'month'], true) ? '' : ' maxlength="' . ($type === 'number' ? $max + 2 : $max) . '"') . (!empty($o['upper']) ? ' class="upper" autocapitalize="characters"' : '') . ' value="' . h($value) . '">';
+        echo "<input $attr $html" . (in_array($type, ['date', 'month'], true) ? '' : ' maxlength="' . ($type === 'number' ? $max + 2 : $max) . '"') . (!empty($o['upper']) ? ' class="upper' . ($type === 'plate' ? ' plate-input' : '') . '" autocapitalize="characters"' : '') . ' value="' . h($value) . '">';
     }
     if ($error) {
         echo '<p class="error" id="e-' . $name . '">' . h($error) . '</p>';

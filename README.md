@@ -22,6 +22,7 @@ Webanwendung für Kfz-Werkstätten mit Windows-Desktopanwendung. Beide arbeiten 
 - `tests/legal.js`: Test der rechtlichen Dokumente
 - `tests/calendar.js`: Test von Terminkalender und Erinnerungen
 - `tests/roles.js`: Test der Rollen und des Datenbank-Updates
+- `tests/plates.js`: Test der Schreibweise von Kennzeichen
 - `tests/mfa.js`: Test von Passkeys, Authenticator-App und Notfallcodes
 
 Installation: **[docs/INSTALLATION.md](docs/INSTALLATION.md)**

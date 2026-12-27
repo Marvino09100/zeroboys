@@ -46,10 +46,12 @@ function db(): PDO
         $p = PDO::connect($dsn, null, null, $opt);
         $p->createFunction('fold', 'fold', 1);
         $p->createFunction('compact', 'compact_text', 1);
+        $p->createFunction('plate_format', 'plate_format', 1);
     } else {
         $p = new PDO($dsn, null, null, $opt);
         $p->sqliteCreateFunction('fold', 'fold', 1);
         $p->sqliteCreateFunction('compact', 'compact_text', 1);
+        $p->sqliteCreateFunction('plate_format', 'plate_format', 1);
     }
     $p->exec('PRAGMA journal_mode = WAL');
     $p->exec('PRAGMA foreign_keys = ON');
@@ -59,6 +61,28 @@ function db(): PDO
 }
 
 /** Bringt die Datenbank auf den aktuellen Stand. Neue Schritte nur hinten anfügen. */
+/**
+ * Einheitliche Schreibweise für Kennzeichen: „hgw-m201“ wird zu „HGW M 201“.
+ * Ausländische und besondere Kennzeichen bleiben bis auf Großschreibung und Leerzeichen, wie sie sind.
+ */
+function plate_format(string $s): string
+{
+    $s = trim(preg_replace('/\s+/u', ' ', mb_strtoupper($s, 'UTF-8')));
+    $sep = '[ .:·–-]';
+    // Ort und Buchstaben getrennt, oder zusammen in der einzig möglichen Aufteilung 3 + 2
+    if (preg_match("/^([A-ZÄÖÜ]{1,3})$sep+([A-Z]{1,2})$sep*([1-9]\\d{0,3})$sep*([EH]?)$/u", $s, $m)
+        || preg_match("/^([A-ZÄÖÜ]{3})([A-Z]{2})$sep*([1-9]\\d{0,3})$sep*([EH]?)$/u", $s, $m)) {
+        return "$m[1] $m[2] $m[3]$m[4]";
+    }
+    return $s;
+}
+
+/** Bei „HGWM201“ ist offen, ob HGW M 201 oder HG WM 201 gemeint ist. */
+function plate_unclear(string $s): bool
+{
+    return (bool) preg_match('/^([A-ZÄÖÜ]{2,3}[1-9]\d{0,3}|[A-ZÄÖÜ]{4}[ -]?[1-9]\d{0,3})[EH]?$/u', $s);
+}
+
 function migrate(PDO $p): void
 {
     $meta = "version INTEGER NOT NULL DEFAULT 1,
@@ -145,6 +169,7 @@ function migrate(PDO $p): void
         DROP TABLE users;
         ALTER TABLE users_neu RENAME TO users;
         ",
+        6 => "UPDATE vehicles SET plate = plate_format(plate), version = version + 1 WHERE plate <> plate_format(plate);",
     ];
     if ((int) $p->query('PRAGMA user_version')->fetchColumn() >= max(array_keys($steps))) {
         return;

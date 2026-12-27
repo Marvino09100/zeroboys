@@ -93,7 +93,7 @@ function page_termine(): void
                             <a class="slot<?= ['Erledigt' => ' done', 'Abgesagt' => ' off'][$a['status']] ?? '' ?>" href="<?= h(url('termin', ['id' => $a['id']])) ?>">
                                 <span><?= h("{$a['start']}–{$a['until']}") ?></span><strong><?= h($a['title']) ?></strong>
                                 <small><?= h(appointment_who($a)) ?></small>
-                                <?php if ($a['vehicle_id']): ?><small><?= h($a['plate'] !== '' ? $a['plate'] : appointment_car($a)) ?></small><?php endif ?>
+                                <?php if ($a['vehicle_id']): ?><?= $a['plate'] !== '' ? plate($a['plate']) : '<small>' . h(appointment_car($a)) . '</small>' ?><?php endif ?>
                                 <?= status_tag($a) ?></a>
                         <?php endforeach ?>
                     </section>
