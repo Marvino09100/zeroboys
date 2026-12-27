@@ -5,7 +5,7 @@ Webanwendung für Kfz-Werkstätten mit Windows-Desktopanwendung. Beide arbeiten 
 | Bereich | Inhalt |
 | --- | --- |
 | Kunden | Kundenerfassung, Fahrzeuge („Neues Auto“), Service- und Reparaturhistorie. Suche nach Name, Hersteller, Kennzeichen, FIN, Telefon |
-| Termine | Wochen- und Tagesansicht, Termine direkt aus Kunde oder Fahrzeug, erledigte Termine per Klick in die Historie |
+| Termine | Tages-, Wochen- und Monatsansicht, Termine direkt aus Kunde oder Fahrzeug, erledigte Termine per Klick in die Historie |
 | Erinnerungen | Fällige HU und Services, vorbereitete Nachricht per E-Mail, Telefon oder SMS, nur mit Einwilligung |
 | Service-Reset | Schritt-für-Schritt-Anleitungen je Hersteller und Modell |
 | Tipps & Tricks | Werkstattwissen nach Bereich und Hersteller |

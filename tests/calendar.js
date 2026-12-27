@@ -59,12 +59,24 @@ const ok = (n) => console.log('ok  ' + n);
     await p.goto(base + '?p=termine'); assert.equal(await p.locator('.slot').count(), 2); assert.equal(await p.locator('.week img, .week b').count(), 0);
     assert.equal(await p.locator('.day').count(), 7); assert.equal(await p.locator('.day.today .slot').count(), 2);
     await shot('woche');
-    await p.click('text=Tagesansicht'); assert.equal(await p.locator('.list .row').count(), 2); await shot('tag');
+    await p.click('.views >> text=Tag'); assert.equal(await p.locator('.list .row').count(), 2); await shot('tag');
+    // Monatsansicht: ganze Wochen, Schaltjahr, Monatsende, mehr als drei Termine
+    db(`foreach (range(1, 5) as $i) q("INSERT INTO appointments (date,start,until,title,kind,guest,status,created_at,updated_at) VALUES ('2028-02-29','0' || ? || ':00','09:30','Test ' || ?,'Service','G',?,'x','x')", [$i, $i, $i === 5 ? 'Abgesagt' : 'Geplant']);`);
+    await p.goto(base + '?p=termine&ansicht=monat&d=2028-02-29'); assert.match(await text(), /Februar 2028/);
+    assert.equal(await p.locator('.mday').count(), 35); assert.equal(await p.locator('.mday.other').count(), 6);
+    const leap = p.locator('.mday:has([aria-label="Dienstag, 29.02.2028, 4 Termine"])');
+    assert.equal(await leap.locator('.mini').count(), 3); assert.match(await leap.innerText(), /\+ 2 weitere/);
+    await leap.locator('.more-days').click(); assert.match(await text(), /Dienstag, 29\.02\.2028/); assert.equal(await p.locator('.list .row').count(), 5);
+    for (const [d, dir, want] of [['2027-01-31', 'Weiter', 'Februar 2027'], ['2027-03-31', 'Zurück', 'Februar 2027'], ['2026-12-31', 'Weiter', 'Januar 2027']]) { await p.goto(base + `?p=termine&ansicht=monat&d=${d}`); await p.click(`[aria-label="${dir}"]`); assert.match(await text(), new RegExp(want)); }
+    await p.goto(base + '?p=termine&ansicht=monat&d=2027-02-10'); assert.equal(await p.locator('.mday').count(), 28);
+    assert.match(await p.locator('text=+ Neuer Termin').getAttribute('href'), /d=2027-02-01/);
+    db(`q("DELETE FROM appointments WHERE date = '2028-02-29'");`);
+    await p.goto(base + '?p=termine&ansicht=monat'); assert.equal(await p.locator('.mday.today .mini').count(), 2); await shot('monat');
     await p.goto(base + '?p=termine&d=2027-01-03'); assert.match(await text(), /Woche 53: 28\.12\. bis 03\.01\.2027/);
     await p.click('[aria-label="Weiter"]'); assert.match(await text(), /Woche 01: 04\.01\. bis 10\.01\.2027/);
     await p.locator('[data-jump]').fill('2027-05-05'); await p.waitForURL(/d=2027-05-05/);
     for (const d of ['x', '99999-01-01', '2027-02-30', "'"]) assert.equal((await p.goto(base + '?p=termine&d=' + d)).status(), 200);
-    ok('Termine anlegen, Auswahl, Dublette, Wochen- und Tagesansicht, Jahreswechsel');
+    ok('Termine anlegen, Auswahl, Dublette, Tages-, Wochen- und Monatsansicht, Jahreswechsel');
 
     // Gefälschte Zuordnung: Kunde folgt immer dem Fahrzeug
     const csrf = await p.locator('[name=csrf]').first().inputValue();

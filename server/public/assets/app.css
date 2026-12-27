@@ -131,6 +131,16 @@ mark { background: #ffe58a; color: inherit; }
 .day.today { border: 2px solid var(--accent); }
 .day header { display: flex; justify-content: space-between; align-items: start; gap: .25rem; margin-bottom: .5rem; font-size: .85rem; } .day header a { color: inherit; text-decoration: none; overflow-wrap: anywhere; } .day header strong { display: block; }
 .day header .plus { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 6px; background: var(--tint); color: var(--accent-dark); font-size: 1.2rem; font-weight: 700; }
+.views { display: flex; } .views .btn { border-radius: 0; margin-left: -1px; } .views .btn:first-child { border-radius: 6px 0 0 6px; margin: 0; } .views .btn:last-child { border-radius: 0 6px 6px 0; } .views [aria-current] { background: var(--side); border-color: var(--side); color: #fff; }
+.month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); background: var(--card); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.wd { padding: .4rem .5rem; font-size: .85rem; font-weight: 600; color: var(--muted); }
+.mday { min-height: 112px; padding: .25rem; border-top: 1px solid var(--line); border-left: 1px solid var(--line); } .mday:nth-child(7n+1) { border-left: 0; }
+.mday.other { background: var(--bg); } .mday.other .num, .mday.other .mini { opacity: .65; }
+.num { display: flex; justify-content: space-between; align-items: center; min-height: 28px; padding: 0 .3rem; color: inherit; text-decoration: none; border-radius: 6px; } .num:hover { background: var(--tint); } .num b { display: none; }
+.today .num span { min-width: 26px; padding: 0 .3rem; border-radius: 13px; background: var(--accent); color: #fff; text-align: center; font-weight: 700; }
+.mini { display: block; padding: .1rem .3rem; margin-top: .15rem; border-radius: 4px; background: var(--tint); color: var(--ink); font-size: .78rem; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .mini:hover { background: #cfe3e8; }
+.mini.done { background: #eef1f2; color: var(--muted); } .mini.off { background: none; color: var(--muted); }
+.more-days { display: block; padding: .1rem .3rem; font-size: .78rem; }
 .slot { display: grid; gap: .1rem; padding: .45rem .5rem; margin-bottom: .4rem; border-radius: 6px; background: var(--tint); color: var(--ink); text-decoration: none; font-size: .85rem; line-height: 1.3; overflow-wrap: anywhere; hyphens: auto; }
 .slot:hover { background: #cfe3e8; } .slot small { font-size: .8rem; } .slot .tag { justify-self: start; background: #fff; }
 .slot.done { background: #eef1f2; color: var(--muted); } .off strong { text-decoration: line-through; } .slot.off { background: #fff; border: 1px dashed var(--line); color: var(--muted); }
@@ -225,6 +235,9 @@ mark { background: #ffe58a; color: inherit; }
   .deskonly { display: none; } .stack { flex-direction: column; } .stack .btn { width: 100%; }
   .week { grid-template-columns: minmax(0, 1fr); } .day { min-height: 0; padding: .5rem .8rem; } .day.free header { margin: 0; }
   .day header { align-items: center; font-size: 1rem; } .day header a:first-child { flex: 1; padding: .6rem 0; } .day header strong { display: inline; } .day header .plus { width: 44px; height: 44px; }
+  .calbar .views { flex-basis: 100%; } .views .btn { flex: 1; }
+  .wd { padding: .4rem 0; text-align: center; } .mday { min-height: 0; padding: 0; } .mini, .more-days { display: none; }
+  .num { flex-direction: column; justify-content: center; gap: .1rem; height: 56px; border-radius: 0; } .num b { display: block; min-width: 20px; padding: 0 .3rem; border-radius: 10px; background: var(--tint); color: var(--accent-dark); font-size: .75rem; line-height: 1.5; text-align: center; }
   .slot { font-size: .95rem; padding: .6rem .7rem; } .row .when { flex-basis: 100%; }
 
   /* Protokoll als Liste statt breiter Tabelle */
@@ -249,7 +262,7 @@ mark { background: #ffe58a; color: inherit; }
   body.app { display: block; background: #fff; }
   .side, .btn, .crumbs, .related, .flash, .skip { display: none !important; }
   main { padding: 0; max-width: none; } .card { border-color: #999; break-inside: avoid; }
-  .calbar form, .plus, .empty { display: none !important; } .day { min-height: 0; }
+  .calbar form, .views, .plus, .empty { display: none !important; } .day { min-height: 0; }
   .noprint { display: none !important; } .legal { border: 0; padding: 0; max-width: none; break-inside: auto; font-size: 10.5pt; line-height: 1.4; } .legal tr, .sign, .legal li { break-inside: avoid; } .legal h2 { break-after: avoid; } .pagebreak { break-after: page; }
   .legal td:empty { height: 2.2rem; }
   @page { margin: 18mm; }

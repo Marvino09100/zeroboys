@@ -4,6 +4,7 @@ declare(strict_types=1);
 // Terminkalender sowie Erinnerungen an HU und Service.
 
 const WEEKDAYS = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
+const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 const CONTACT_WAYS = ['E-Mail', 'Telefon', 'SMS'];
 
 const APPOINTMENT_SQL = 'SELECT a.*, c.first_name, c.last_name, c.company, c.phone, c.mobile, v.make, v.model, v.plate FROM appointments a
@@ -50,36 +51,69 @@ function upcoming(string $column, int $id): array
     return rows(APPOINTMENT_SQL . " WHERE a.$column = ? AND a.date >= ? AND a.status = 'Geplant' ORDER BY a.date, a.start", [$id, date('Y-m-d')]);
 }
 
+/** Monatsraster. Am Handy zeigt jeder Tag nur die Anzahl, Antippen öffnet die Tagesansicht. */
+function month_grid(string $d, DateTimeImmutable $from, DateTimeImmutable $to, array $list, callable $link): void
+{
+    $days = [];
+    foreach ($list as $a) {
+        $days[$a['date']][] = $a;
+    } ?>
+    <div class="month">
+        <?php foreach (WEEKDAYS as $w): ?><span class="wd" aria-hidden="true"><?= h(substr($w, 0, 2)) ?></span><?php endforeach ?>
+        <?php for ($t = $from; $t <= $to; $t = $t->modify('+1 day')):
+            $date = $t->format('Y-m-d');
+            $own = $days[$date] ?? [];
+            $count = count(array_filter($own, fn ($a) => $a['status'] !== 'Abgesagt')); ?>
+            <section class="mday<?= $date === date('Y-m-d') ? ' today' : '' ?><?= substr($date, 0, 7) === substr($d, 0, 7) ? '' : ' other' ?>">
+                <a class="num" href="<?= $link($date, 'tag') ?>" aria-label="<?= h(weekday($date) . ', ' . de_date($date) . ', ' . ($count === 1 ? '1 Termin' : "$count Termine")) ?>"><span><?= $t->format('j') ?></span><?php if ($count): ?><b><?= $count ?></b><?php endif ?></a>
+                <?php foreach (array_slice($own, 0, 3) as $a): ?>
+                    <a class="mini<?= ['Erledigt' => ' done', 'Abgesagt' => ' off'][$a['status']] ?? '' ?>" href="<?= h(url('termin', ['id' => $a['id']])) ?>" title="<?= h("{$a['start']}–{$a['until']} {$a['title']}, " . appointment_who($a)) ?>"><?= h($a['start']) ?> <strong><?= h($a['title']) ?></strong></a>
+                <?php endforeach ?>
+                <?php if (count($own) > 3): ?><a class="more-days" href="<?= $link($date, 'tag') ?>">+ <?= count($own) - 3 ?> weitere</a><?php endif ?>
+            </section>
+        <?php endfor ?>
+    </div>
+<?php }
+
 function page_termine(): void
 {
     $d = get('d');
     if (!valid_date($d) || $d < '2000-01-01' || $d > '2099-12-31') {
         $d = date('Y-m-d');
     }
-    $day = get('ansicht') === 'tag';
+    $view = in_array(get('ansicht'), ['tag', 'monat'], true) ? get('ansicht') : 'woche';
     $base = new DateTimeImmutable($d);
-    $from = $day ? $base : $base->modify('monday this week');
-    $to = $day ? $base : $from->modify('+6 days');
+    [$from, $to, $prev, $next, $title] = match ($view) {
+        'tag' => [$base, $base, $base->modify('-1 day'), $base->modify('+1 day'), weekday($d) . ', ' . de_date($d)],
+        // Ganze Wochen, damit das Raster immer mit Montag beginnt
+        'monat' => [$base->modify('first day of this month')->modify('monday this week'), $base->modify('last day of this month')->modify('sunday this week'),
+            $base->modify('first day of last month'), $base->modify('first day of next month'), MONTHS[(int) $base->format('n') - 1] . $base->format(' Y')],
+        default => [$base->modify('monday this week'), $base->modify('sunday this week'), $base->modify('-7 days'), $base->modify('+7 days'),
+            'Woche ' . $base->format('W') . ': ' . $base->modify('monday this week')->format('d.m.') . ' bis ' . $base->modify('sunday this week')->format('d.m.Y')],
+    };
     $list = rows(APPOINTMENT_SQL . ' WHERE a.date BETWEEN ? AND ? ORDER BY a.date, a.start, a.id', [$from->format('Y-m-d'), $to->format('Y-m-d')]);
-    $title = $day ? weekday($d) . ', ' . de_date($d) : 'Woche ' . $from->format('W') . ': ' . $from->format('d.m.') . ' bis ' . $to->format('d.m.Y');
-    render('Termine', function () use ($d, $day, $from, $list, $title) {
-        $link = fn (string $date, bool $asDay) => h(url('termine', ['d' => $date] + ($asDay ? ['ansicht' => 'tag'] : [])));
-        $step = $day ? '1 day' : '7 days';
-        $today = date('Y-m-d'); ?>
+    $today = date('Y-m-d');
+    // Neuer Termin: heute, wenn es im gezeigten Zeitraum liegt, sonst dessen erster Tag
+    $first = $view === 'monat' ? $base->format('Y-m-01') : $from->format('Y-m-d');
+    $new = $first <= $today && $today <= ($view === 'monat' ? $base->format('Y-m-t') : $to->format('Y-m-d')) ? $today : $first;
+    render('Termine', function () use ($d, $view, $from, $to, $prev, $next, $list, $title, $today, $new) {
+        $link = fn (string $date, string $v) => h(url('termine', ['d' => $date] + ($v !== 'woche' ? ['ansicht' => $v] : [])));
+        $day = $view === 'tag'; ?>
         <div class="head"><h1>Termine</h1>
             <button class="btn deskonly" type="button" data-print>Drucken</button>
             <a class="btn" href="<?= h(url('erinnerungen')) ?>">Erinnerungen</a>
-            <a class="btn primary" href="<?= h(url('formular', ['typ' => 'termin', 'd' => $day || ($from->format('Y-m-d') > $today) ? ($day ? $d : $from->format('Y-m-d')) : $today])) ?>">+ Neuer Termin</a></div>
+            <a class="btn primary" href="<?= h(url('formular', ['typ' => 'termin', 'd' => $new])) ?>">+ Neuer Termin</a></div>
         <div class="calbar">
-            <a class="btn" href="<?= $link(date('Y-m-d', strtotime("$d -$step")), $day) ?>" aria-label="Zurück">‹</a>
-            <a class="btn" href="<?= $link($today, $day) ?>">Heute</a>
-            <a class="btn" href="<?= $link(date('Y-m-d', strtotime("$d +$step")), $day) ?>" aria-label="Weiter">›</a>
+            <a class="btn" href="<?= $link($prev->format('Y-m-d'), $view) ?>" aria-label="Zurück">‹</a>
+            <a class="btn" href="<?= $link($today, $view) ?>">Heute</a>
+            <a class="btn" href="<?= $link($next->format('Y-m-d'), $view) ?>" aria-label="Weiter">›</a>
             <h2><?= h($title) ?></h2>
-            <form method="get" action=""><input type="hidden" name="p" value="termine"><?php if ($day): ?><input type="hidden" name="ansicht" value="tag"><?php endif ?>
+            <form method="get" action=""><input type="hidden" name="p" value="termine"><?php if ($view !== 'woche'): ?><input type="hidden" name="ansicht" value="<?= $view ?>"><?php endif ?>
                 <input type="date" name="d" value="<?= h($d) ?>" aria-label="Zu Datum springen" data-jump></form>
-            <a class="btn" href="<?= $link($d, !$day) ?>"><?= $day ? 'Wochenansicht' : 'Tagesansicht' ?></a>
+            <nav class="views" aria-label="Ansicht"><?php foreach (['tag' => 'Tag', 'woche' => 'Woche', 'monat' => 'Monat'] as $v => $label): ?><a class="btn" href="<?= $link($d, $v) ?>"<?= $v === $view ? ' aria-current="true"' : '' ?>><?= $label ?></a><?php endforeach ?></nav>
         </div>
-        <?php if ($day): ?>
+        <?php if ($view === 'monat'): month_grid($d, $from, $to, $list, $link); ?>
+        <?php elseif ($day): ?>
             <?php $list ? appointment_list($list, false) : print('<p class="empty">Keine Termine an diesem Tag.</p>') ?>
         <?php else: ?>
             <div class="week">
@@ -87,7 +121,7 @@ function page_termine(): void
                     $date = $from->modify("+$i days")->format('Y-m-d');
                     $own = array_filter($list, fn ($a) => $a['date'] === $date); ?>
                     <section class="day<?= $date === $today ? ' today' : '' ?><?= $own ? '' : ' free' ?>">
-                        <header><a href="<?= $link($date, true) ?>"><strong><?= h(WEEKDAYS[$i]) ?></strong> <?= h(date('d.m.', strtotime($date))) ?></a>
+                        <header><a href="<?= $link($date, 'tag') ?>"><strong><?= h(WEEKDAYS[$i]) ?></strong> <?= h(date('d.m.', strtotime($date))) ?></a>
                             <a class="plus" href="<?= h(url('formular', ['typ' => 'termin', 'd' => $date])) ?>" aria-label="Neuer Termin am <?= h(WEEKDAYS[$i] . ', ' . de_date($date)) ?>">+</a></header>
                         <?php foreach ($own as $a): ?>
                             <a class="slot<?= ['Erledigt' => ' done', 'Abgesagt' => ' off'][$a['status']] ?? '' ?>" href="<?= h(url('termin', ['id' => $a['id']])) ?>">
