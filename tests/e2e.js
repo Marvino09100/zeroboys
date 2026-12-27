@@ -73,6 +73,7 @@ const PW = 'Schraube-Lampe-77';
     await shot('formular');
     await save();
     assert.match(await body(), /K AB 1234/);
+    assert.equal(await p.evaluate(async () => { await document.fonts.ready; return [...document.fonts].filter((f) => f.family.includes('FE Kennzeichen')).map((f) => f.status).join(); }), 'loaded', 'FE-Schrift geladen');
     assert.match(await body(), /120\.000 km/);
     const auto = p.url();
     ok('Neues Auto beim Kunden');

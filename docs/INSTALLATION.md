@@ -33,6 +33,8 @@ Vorher in der *Verwaltung* ein Backup herunterladen. Dann die Ordner `app`, `bin
 
 **Von Version 1.3.0 oder älter:** Die erlaubten Kontaktwege für Erinnerungen werden jetzt angekreuzt statt eingetippt. Eindeutige alte Einträge wie „E-Mail, Telefon“ gelten weiter. Alles andere gilt vorsichtshalber nicht als Einwilligung, bis Sie es im Kundenformular neu ankreuzen.
 
+**Von Version 1.5.0 oder älter:** Vorhandene Kennzeichen werden beim Update einheitlich geschrieben, z. B. „HGW M 201“. Ohne Trennung erfasste wie „HGWM201“ sind nicht eindeutig (HGW M oder HG WM) und bleiben unverändert. Das Formular fragt beim nächsten Bearbeiten nach.
+
 ### Zweiter Faktor (Passkey oder Authenticator-App)
 
 - Eins von beiden ist für jedes Konto Pflicht, beides zusammen ist möglich. Verwaltet wird es im Menü unter *Anmeldung & Sicherheit*.
