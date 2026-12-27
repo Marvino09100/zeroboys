@@ -187,6 +187,13 @@ function migrate(PDO $p): void
         ALTER TABLE screens ADD COLUMN design TEXT NOT NULL DEFAULT '';
         CREATE TABLE screen_images (screen_id INTEGER PRIMARY KEY REFERENCES screens(id) ON DELETE CASCADE, name TEXT NOT NULL, data BLOB NOT NULL);
         ",
+        9 => "
+        ALTER TABLE screens ADD COLUMN device_hash TEXT NOT NULL DEFAULT '';
+        ALTER TABLE screens ADD COLUMN device_seen INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE screens ADD COLUMN command TEXT NOT NULL DEFAULT '';
+        ALTER TABLE screens ADD COLUMN command_at INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE screens ADD COLUMN command_sent INTEGER NOT NULL DEFAULT 0;
+        ",
     ];
     if ((int) $p->query('PRAGMA user_version')->fetchColumn() >= max(array_keys($steps))) {
         return;

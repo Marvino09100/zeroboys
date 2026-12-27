@@ -169,6 +169,43 @@ function cast_button(string $kind, int $id): void
     } ?></div></details>
 <?php }
 
+/* ---------- Gerät neu starten und ausschalten ---------- */
+
+/*
+ * Der Browser am Raspberry Pi darf das Gerät nicht steuern. Dafür läuft dort ein kleiner Dienst (pi/einrichten.sh) mit
+ * eigenem Schlüssel, der alle paar Sekunden nach einem Befehl fragt. Der Browser nennt dem Server nur die Prüfsumme des
+ * Schlüssels, so gehören Dienst und Fernseher zusammen, ohne dass das Gerät noch einmal gekoppelt werden muss.
+ */
+const DEVICE_COMMANDS = ['neustart' => 'Wird neu gestartet …', 'ausschalten' => 'Wird ausgeschaltet …'];
+
+function device_ready(array $s): bool
+{
+    return $s['device_hash'] !== '' && $s['device_seen'] > time() - 40;
+}
+
+/** Hinweis auf dem Bildschirm, solange der Befehl gerade ausgeführt wird. */
+function device_notice(array $s): ?string
+{
+    return $s['command'] !== '' && $s['command_at'] > time() - 25 ? DEVICE_COMMANDS[$s['command']] ?? null : null;
+}
+
+/** Antwortet dem Dienst mit einem Wort. Jeder Befehl wird nur einmal und nur kurz nach dem Antippen ausgeliefert. */
+function device_poll(): void
+{
+    header('Content-Type: text/plain; charset=utf-8');
+    $key = $_SERVER['HTTP_X_WIS_GERAET'] ?? '';
+    $s = preg_match('/^[0-9a-f]{64}$/', $key) ? row('SELECT * FROM screens WHERE device_hash = ?', [hash('sha256', $key)]) : null;
+    if (!$s) {
+        echo 'unbekannt';
+        return;
+    }
+    if ($s['device_seen'] < time() - 10) {
+        q('UPDATE screens SET device_seen = ? WHERE id = ?', [time(), $s['id']]);
+    }
+    $open = $s['command'] !== '' && !$s['command_sent'] && $s['command_at'] > time() - 60;
+    echo $open && q('UPDATE screens SET command_sent = 1 WHERE id = ? AND command_sent = 0', [$s['id']])->rowCount() === 1 ? $s['command'] : 'nichts';
+}
+
 /* ---------- Design je Fernseher ---------- */
 
 const TV_THEMES = ['petrol' => 'Petrol', 'schwarz' => 'Schwarz', 'blau' => 'Blau', 'gruen' => 'Grün', 'rot' => 'Rot', 'hell' => 'Hell'];
@@ -359,6 +396,10 @@ function tv_origin(string $url): string
 
 function page_tv(): void
 {
+    if (get('befehl') === '1') {
+        device_poll();
+        return;
+    }
     $token = $_COOKIE[tv_cookie()] ?? '';
     $token = is_string($token) && preg_match('/^[0-9a-f]{64}$/', $token) ? $token : '';
     $found = $token !== '' ? val('SELECT id FROM screens WHERE token_hash = ?', [hash('sha256', $token)]) : false;
@@ -390,14 +431,20 @@ function page_tv(): void
         if ($s['last_seen'] < time() - 10) {
             q('UPDATE screens SET last_seen = ? WHERE id = ?', [time(), $s['id']]);
         }
-        [$kind, , $html] = screen_view($s);
+        $device = get('geraet');
+        if ($device !== $s['device_hash'] && preg_match('/^[0-9a-f]{64}$/', $device)) {
+            q("UPDATE screens SET device_hash = '' WHERE device_hash = ?", [$device]);
+            q('UPDATE screens SET device_hash = ? WHERE id = ?', [$device, $s['id']]);
+        }
+        $notice = device_notice($s);
+        [$kind, , $html] = $notice === null ? screen_view($s) : ['', '', '<div class="tv-pair"><h1>' . h($notice) . '</h1></div>'];
         $name = $s['name'];
     } else {
         [$token, $html] = tv_pairing($token);
         [$kind, $name] = ['', ''];
     }
     $key = substr(sha1($kind . $html), 0, 16);
-    if ($s && get('k') === $key && ctype_digit(get('max')) && (int) get('max') < 1000 && (int) get('max') !== (int) $s['pages']) {
+    if ($s && $notice === null && get('k') === $key && ctype_digit(get('max')) && (int) get('max') < 1000 && (int) get('max') !== (int) $s['pages']) {
         // Wie viele Seiten auf den Bildschirm passen, weiß nur der Fernseher selbst
         q('UPDATE screens SET pages = ?, pos = MIN(pos, ?) WHERE id = ?', [(int) get('max'), (int) get('max'), $s['id']]);
         $s['pos'] = min((int) $s['pos'], (int) get('max'));
@@ -567,6 +614,18 @@ function screen_action(array $s, string $action): ?string
             return $a ? checklist_action('haken', (int) $a['id']) : 'Die Checkliste wird nicht mehr angezeigt.';
         case 'foto':
             return screen_photo($s);
+        case 'neustart':
+        case 'ausschalten':
+            if (!device_ready($s)) {
+                return 'Das Gerät meldet sich gerade nicht und kann deshalb nicht gesteuert werden.';
+            }
+            if (strtotime($s['created_at']) > time() - 60) { // Der Browser speichert die Kopplung erst nach etwa 30 Sekunden
+                return 'Dieser Bildschirm wurde gerade erst gekoppelt. Bitte noch eine Minute warten.';
+            }
+            q('UPDATE screens SET command = ?, command_at = ?, command_sent = 0 WHERE id = ?', [$action, time(), $s['id']]);
+            audit($action === 'neustart' ? 'Neu gestartet' : 'Ausgeschaltet', 'fernseher', (int) $s['id']);
+            flash($action === 'neustart' ? 'Das Gerät startet neu. Das dauert ein bis zwei Minuten.' : 'Das Gerät wird ausgeschaltet. Bitte erst nach etwa 20 Sekunden vom Strom trennen.');
+            return null;
     }
     return 'Unbekannte Aktion.';
 }
@@ -617,7 +676,11 @@ function remote_control(array $s): void
         crumbs(['Fernseher' => url('fernseher'), $s['name'] => null]); ?>
         <div id="fern" data-remote>
             <div class="head"><h1><?= h($s['name']) ?></h1><span class="tag<?= screen_online($s) ? '' : ' late' ?>"><?= screen_online($s) ? 'Verbunden' : 'Nicht verbunden' ?></span></div>
-            <?php if (!screen_online($s)): ?><p class="flash warn">Der Fernseher meldet sich gerade nicht. Ist er eingeschaltet und mit dem Internet verbunden?</p><?php endif ?>
+            <?php if (!screen_online($s)): ?><p class="flash warn"><?= h(match (true) {
+                $s['command_sent'] && $s['command'] === 'ausschalten' && $s['last_seen'] < $s['command_at'] + 60 => 'Das Gerät wurde ausgeschaltet. Zum Einschalten kurz vom Strom trennen und wieder anschließen.',
+                $s['command_sent'] && $s['command'] === 'neustart' && $s['command_at'] > time() - 180 => 'Das Gerät startet gerade neu.',
+                default => 'Der Fernseher meldet sich gerade nicht. Ist er eingeschaltet und mit dem Internet verbunden?',
+            }) ?></p><?php endif ?>
             <section class="card remote">
                 <p class="now"<?= $kind !== '' && $pages < 0 ? ' data-wait' : '' ?>><small>Auf dem Bildschirm</small><strong><?= h($title) ?></strong><?php if ($where): ?><span><?= h($where) ?></span><?php endif ?></p>
                 <form method="post" action="<?= h($url) ?>"><?= csrf_field() ?>
@@ -644,6 +707,10 @@ function remote_control(array $s): void
         <h2>Bildschirm</h2>
         <div class="buttons"><a class="btn" href="<?= h(url('fernseherdesign', ['id' => $s['id']])) ?>">Design anpassen</a>
             <?php if (is_admin()): ?><a class="btn danger" href="<?= h(url('fernseherweg', ['id' => $s['id']])) ?>">Bildschirm löschen</a><?php endif ?></div>
+        <?php if (device_ready($s)): ?><details class="card power"><summary>Neu starten oder ausschalten</summary>
+            <p>Der Bildschirm ist dabei kurz dunkel. Nach dem Ausschalten lässt sich das Gerät nur vor Ort wieder einschalten: kurz vom Strom trennen und wieder anschließen.</p>
+            <form method="post" action="<?= h($url) ?>" class="buttons"><?= csrf_field() ?><button class="btn" name="aktion" value="neustart">Jetzt neu starten</button><button class="btn danger" name="aktion" value="ausschalten">Jetzt ausschalten</button></form></details>
+        <?php elseif ($s['device_hash'] === '' && screen_online($s)): ?><p class="hint">Neustarten und Ausschalten sind möglich, wenn der Bildschirm mit dem aktuellen Raspberry-Pi-Skript eingerichtet ist.</p><?php endif ?>
     <?php });
 }
 

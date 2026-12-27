@@ -35,6 +35,8 @@ Vorher in der *Verwaltung* ein Backup herunterladen. Dann die Ordner `app`, `bin
 
 **Von Version 1.5.0 oder älter:** Vorhandene Kennzeichen werden beim Update einheitlich geschrieben, z. B. „HGW M 201“. Ohne Trennung erfasste wie „HGWM201“ sind nicht eindeutig (HGW M oder HG WM) und bleiben unverändert. Das Formular fragt beim nächsten Bearbeiten nach.
 
+**Von Version 1.8.0:** Für Neustart und Ausschalten per Handy das neue `einrichten.sh` auf dem Raspberry Pi einmal ausführen und neu starten, nach dem Server. Die Kopplung bleibt erhalten.
+
 **Von Version 1.7.0:** Auf dem Raspberry Pi das neue `einrichten.sh` einmal ausführen und neu starten, dann erscheint das neue Startbild und der Mauszeiger ist weg. Erst den Server aktualisieren. Die Kopplung bleibt erhalten.
 
 **Von Version 1.6.0 oder älter:** Die Dokumente *Technische und organisatorische Maßnahmen*, *Löschkonzept* und *Verzeichnis* erwähnen jetzt Fernseher, Fotos und Checklisten. Legen Sie die neue Fassung ab.
@@ -96,6 +98,8 @@ Der Pi startet danach immer direkt in die Anzeige. Dabei erscheinen das Logo und
 
 Nach dem Koppeln den Pi mindestens eine Minute eingeschaltet lassen, damit er sich die Kopplung merkt.
 
+**Prüfen, ob alles eingerichtet ist:** `sudo bash /boot/firmware/einrichten.sh --pruefen` zeigt eine Liste und ändert nichts.
+
 **Bild bleibt schwarz:** Tastatur anschließen, *Strg + Alt + F2*, anmelden und `sudo journalctl -u wis-tv -n 50` ausführen.
 
 ### Bedienen
@@ -103,6 +107,7 @@ Nach dem Koppeln den Pi mindestens eine Minute eingeschaltet lassen, damit er si
 - Bei Fahrzeug, Termin, Tipp und Service-Reset auf *Auf Fernseher zeigen* tippen. Danach öffnet sich die Fernbedienung zum Blättern, Vergrößern und Ausblenden. Später kommen Sie über den QR-Code im Ruhebild oder im Menü über *Fernseher* dorthin.
 - **Checkliste:** beim Termin anlegen, auf Wunsch aus einer Vorlage, und am Handy abhaken. Erledigte Punkte werden beim Eintragen in die Historie übernommen.
 - **Design anpassen** (jeder Mitarbeiter): *Fernseher* öffnen, Bildschirm wählen, *Design anpassen*. Hintergrund, Akzentfarbe, Schriftgröße, Inhalte des Ruhebilds, eigener Text und Hintergrundbild gelten nur für diesen Bildschirm.
+- **Neu starten oder ausschalten** (jeder Mitarbeiter): *Fernseher* öffnen, Bildschirm wählen, ganz unten *Neu starten oder ausschalten*. Der Pi holt den Befehl innerhalb weniger Sekunden ab. Nach dem Ausschalten 20 Sekunden warten, erst dann vom Strom trennen. Zum Einschalten kurz vom Strom trennen und wieder anschließen. In der ersten Minute nach dem Koppeln sind die Knöpfe gesperrt.
 - **Bildschirm löschen** (nur Administratoren): *Fernseher* öffnen, Bildschirm wählen, *Bildschirm löschen*.
 - **Verwaltung → Fernseher:** Name, Zeit bis zum Ruhebild, Tagesplan ein- oder ausblenden, Gerät löschen. Bei Diebstahl oder Weitergabe des Pi sofort löschen, damit ist der Zugang gesperrt.
 

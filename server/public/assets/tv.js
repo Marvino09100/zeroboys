@@ -3,6 +3,7 @@
 // Fragt den Server regelmäßig, was zu zeigen ist. Der Inhalt kommt fertig als HTML und nur, wenn er sich geändert hat.
 const box = document.querySelector('#bild'), offline = document.querySelector('#offline');
 let key = '', max = '', last = Date.now(), pos = 0;
+const device = new URLSearchParams(location.search).get('geraet') || ''; // Prüfsumme des Dienstes am Raspberry Pi
 
 const layout = (state) => {
   document.body.className = state.look;
@@ -29,7 +30,7 @@ const poll = async () => {
   let wait = 1500;
   try {
     const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 10000);
-    const res = await fetch('?' + new URLSearchParams({ p: 'tv', teil: 1, k: key, max }), { signal: stop.signal });
+    const res = await fetch('?' + new URLSearchParams({ p: 'tv', teil: 1, k: key, max, geraet: device }), { signal: stop.signal });
     if (!res.ok) throw new Error(res.status);
     const state = await res.json();
     clearTimeout(timer);

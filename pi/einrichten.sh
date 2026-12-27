@@ -2,12 +2,14 @@
 # Macht aus einem Raspberry Pi eine Anzeige für das Werkstatt-Infosystem.
 #
 #   sudo bash einrichten.sh https://werkstatt.ihre-domain.de    einrichten oder Adresse ändern
+#   sudo bash einrichten.sh --pruefen                           nur prüfen, ändert nichts
 #   sudo bash einrichten.sh --entfernen                         alles zurücknehmen
 #
 # Gedacht für Raspberry Pi OS auf Basis von Debian 12 und 13, am besten die Lite-Version.
 # Der Pi startet danach ohne Desktop direkt in die Anzeige, installiert Sicherheitsupdates selbst
 # und speichert keine Kundendaten. Das Skript darf mehrfach ausgeführt werden.
 set -euo pipefail
+VERSION=1.9.0
 
 BENUTZER=wis-tv
 HEIM=/var/lib/wis-tv
@@ -27,23 +29,61 @@ startzeile() {
     sync
     mv "$BOOT/cmdline.txt.neu" "$BOOT/cmdline.txt"
 }
-abbruch() { printf '\nFehler: %s\n' "$*" >&2; exit 1; }
+abbruch() { trap - ERR; printf '\n\033[1;31mABGEBROCHEN: %s\033[0m\n' "$*" >&2; exit 1; }
+
+# Stellt das Startbild ein und baut es in die Startdateien ALLER Systemkerne ein.
+# Raspberry Pi OS bringt mehrere mit, je nach Modell startet ein anderer.
+startbild() {
+    plymouth-set-default-theme "$1"
+    update-initramfs -u -k all
+}
+
+# Zeigt, ob alles so eingerichtet ist wie vorgesehen
+pruefen() {
+    local fehler=0 datei mit=0 ohne=''
+    ok() { printf '  [ok]     %s\n' "$1"; }
+    falsch() { printf '  \033[1;31m[FEHLT]\033[0m  %s\n' "$1"; fehler=1; }
+    sag "Prüfung (Skript $VERSION)"
+    printf '  Gerät:   %s\n  Kern:    %s\n' "$( { tr -d "\0" < /proc/device-tree/model; } 2>/dev/null || echo unbekannt)" "$(uname -r)"
+    if [ "$(cat /etc/wis-tv.version 2>/dev/null)" = "$VERSION" ]; then ok 'Einrichtung vollständig durchgelaufen'; else falsch 'Einrichtung mit diesem Skript noch nicht vollständig durchgelaufen'; fi
+    if [ "$(plymouth-set-default-theme 2>/dev/null)" = wis ]; then ok 'Startbild ausgewählt'; else falsch 'Startbild ausgewählt'; fi
+    for datei in "$BOOT"/initramfs* /boot/initrd.img-*; do
+        [ -f "$datei" ] || continue
+        # erst vollständig einlesen, sonst bricht grep -q die Ausgabe ab und pipefail meldet einen Fehler
+        if [[ "$(lsinitramfs "$datei" 2>/dev/null)" == *themes/wis/wis.script* ]]; then mit=1; else ohne="$ohne $datei"; fi
+    done
+    if [ -n "$ohne" ]; then falsch "Startbild in:$ohne"; elif [ "$mit" = 1 ]; then ok 'Startbild in allen Startdateien'; else ok 'Startbild wird ohne Startdatei geladen'; fi
+    if [ ! -f "$BOOT/cmdline.txt" ]; then falsch 'Startzeile (cmdline.txt) gefunden'
+    elif grep -qw splash "$BOOT/cmdline.txt" && ! grep -qw console=tty1 "$BOOT/cmdline.txt"; then ok 'Startzeile ohne Textausgabe'; else falsch 'Startzeile ohne Textausgabe'; fi
+    if [ -f /etc/udev/rules.d/90-wis-tv.rules ] && [ -f /usr/local/share/wis-tv/zeiger/left_ptr/cursors/left_ptr ] && grep -q XCURSOR_PATH /etc/systemd/system/wis-tv.service; then ok 'Mauszeiger ausgeblendet'; else falsch 'Mauszeiger ausgeblendet'; fi
+    if systemctl is-enabled -q wis-tv.service 2>/dev/null; then ok 'Anzeige startet beim Einschalten'; else falsch 'Anzeige startet beim Einschalten'; fi
+    if systemctl is-enabled -q wis-tv-steuerung.service 2>/dev/null; then ok 'Neustart und Ausschalten über das Handy'; else falsch 'Neustart und Ausschalten über das Handy'; fi
+    if [[ "$(systemctl get-default 2>/dev/null)" == multi-user.target ]]; then ok 'Desktop startet nicht mit'; else falsch 'Desktop startet nicht mit'; fi
+    return "$fehler"
+}
 
 [ "$(id -u)" -eq 0 ] || abbruch 'Bitte mit "sudo bash einrichten.sh ..." starten.'
 if ! command -v apt-get >/dev/null || ! command -v systemctl >/dev/null; then abbruch "Das Skript braucht Raspberry Pi OS oder Debian."; fi
 
+if [ "${1:-}" = '--pruefen' ]; then
+    pruefen || abbruch 'Es fehlt noch etwas, siehe oben.'
+    exit 0
+fi
+
 if [ "${1:-}" = '--entfernen' ]; then
-    systemctl disable --now wis-tv.service wis-tv-neustart.timer 2>/dev/null || true
+    systemctl disable --now wis-tv.service wis-tv-neustart.timer wis-tv-steuerung.service 2>/dev/null || true
     rm -f /etc/systemd/system/wis-tv.service /etc/systemd/system/wis-tv-neustart.service /etc/systemd/system/wis-tv-neustart.timer \
         /usr/local/bin/wis-tv-browser /etc/wis-tv.conf /etc/pam.d/wis-tv /etc/apt/apt.conf.d/52wis-tv /etc/systemd/journald.conf.d/wis-tv.conf \
         /etc/NetworkManager/conf.d/wis-tv.conf /etc/chromium/policies/managed/wis-tv.json /etc/chromium-browser/policies/managed/wis-tv.json
-    rm -f /usr/local/bin/wis-tv-vorbereiten /etc/udev/rules.d/90-wis-tv.rules
+    rm -f /etc/systemd/system/wis-tv-steuerung.service /usr/local/bin/wis-tv-steuerung /etc/wis-tv.schluessel
+    rm -f /etc/wis-tv.version /usr/local/bin/wis-tv-vorbereiten /etc/udev/rules.d/90-wis-tv.rules
     rm -rf /usr/local/share/wis-tv
     systemctl unmask plymouth-quit.service 2>/dev/null || true
     if [ -d "$DESIGN" ]; then
         altes=$(cat /etc/wis-tv.design 2>/dev/null || true)
         rm -rf "$DESIGN" /etc/wis-tv.design
-        [ -d "/usr/share/plymouth/themes/${altes:-pix}" ] && plymouth-set-default-theme -R "${altes:-pix}" || plymouth-set-default-theme -R details || true
+        apt-mark unhold rpd-plym-splash >/dev/null 2>&1 || true
+        if [ -d "/usr/share/plymouth/themes/${altes:-pix}" ]; then startbild "${altes:-pix}" || true; else startbild details || true; fi
     fi
     if [ -f "$BOOT/cmdline.txt.vor-wis" ]; then
         zeile=" $(tr -d '\r\n' < "$BOOT/cmdline.txt") "
@@ -72,10 +112,13 @@ ADRESSE="${ADRESSE%%\?*}"
 ADRESSE="${ADRESSE%/}"
 [[ "$ADRESSE" =~ ^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?$ ]] || abbruch 'Bitte die Adresse angeben, z. B.: sudo bash einrichten.sh https://werkstatt.ihre-domain.de'
 
+trap 'abbruch "Unerwarteter Fehler in Zeile $LINENO. Bitte die letzten Zeilen darüber fotografieren."' ERR
+sag "Einrichtung Version $VERSION"
+rm -f /etc/wis-tv.version
 sag '1/6  Verbindung zum Werkstattsystem prüfen'
 command -v curl >/dev/null || { apt-get update -q; apt-get install -y -q curl; }
-curl -fsS --max-time 20 -o /dev/null "$ADRESSE/assets/pi/auto.png" \
-    || abbruch "Unter $ADRESSE antwortet kein Werkstattsystem ab Version 1.8.0. Adresse, Internet und Uhrzeit des Pi prüfen."
+[ "$(curl -fsS --max-time 20 --max-filesize 1000000 "$ADRESSE/?p=tv&befehl=1" | head -c 20 || true)" = unbekannt ] \
+    || abbruch "Unter $ADRESSE antwortet kein Werkstattsystem ab Version 1.9.0. Es wurde nichts geändert. Zuerst den Server aktualisieren, dann Adresse, Internet und Uhrzeit des Pi prüfen."
 echo 'In Ordnung.'
 
 sag '2/6  Programme installieren (dauert einige Minuten)'
@@ -95,7 +138,54 @@ chmod 700 "$HEIM"
 for gruppe in video render input; do
     if getent group "$gruppe" >/dev/null; then usermod -aG "$gruppe" "$BENUTZER"; fi
 done
-printf 'WIS_ADRESSE=%s\n' "$ADRESSE" > /etc/wis-tv.conf
+# Eigener Schlüssel für Neustart und Ausschalten. Der Browser kennt nur die Prüfsumme und kann damit nichts auslösen.
+if ! grep -qE '^X-Wis-Geraet: [0-9a-f]{64}$' /etc/wis-tv.schluessel 2>/dev/null; then
+    (umask 077; printf 'X-Wis-Geraet: %s\n' "$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')" > /etc/wis-tv.schluessel)
+fi
+chmod 600 /etc/wis-tv.schluessel
+printf 'WIS_ADRESSE=%s\nWIS_GERAET=%s\n' "$ADRESSE" "$(cut -d' ' -f2 /etc/wis-tv.schluessel | tr -d '\n' | sha256sum | cut -d' ' -f1)" > /etc/wis-tv.conf
+
+cat > /usr/local/bin/wis-tv-steuerung <<'ENDE'
+#!/bin/bash
+# Fragt den Server nach einem Befehl. Es gibt nur zwei: neu starten und ausschalten. Alles andere wird ignoriert.
+while true; do
+    pause=5
+    case "$(curl -fsS --max-time 10 --max-filesize 1000 -H @/etc/wis-tv.schluessel "$WIS_ADRESSE/?p=tv&befehl=1" 2>/dev/null)" in
+        neustart) sleep 2; systemctl reboot; pause=60 ;;
+        ausschalten) sleep 2; systemctl poweroff; pause=60 ;;
+        nichts) ;;
+        *) pause=15 ;;
+    esac
+    sleep "$pause"
+done
+ENDE
+chmod 755 /usr/local/bin/wis-tv-steuerung
+cat > /etc/systemd/system/wis-tv-steuerung.service <<'ENDE'
+[Unit]
+Description=Neustart und Ausschalten über das Werkstatt-Infosystem
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+EnvironmentFile=/etc/wis-tv.conf
+ExecStart=/usr/local/bin/wis-tv-steuerung
+Restart=always
+RestartSec=10
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+MemoryMax=64M
+
+[Install]
+WantedBy=multi-user.target
+ENDE
 
 cat > /usr/local/bin/wis-tv-browser <<'ENDE'
 #!/bin/bash
@@ -108,7 +198,7 @@ BROWSER=$(command -v chromium || command -v chromium-browser)
 exec "$BROWSER" --kiosk --ozone-platform=wayland --user-data-dir="$HOME/browser" --disk-cache-size=20000000 \
     --no-first-run --no-default-browser-check --noerrdialogs --disable-session-crashed-bubble --hide-crash-restore-bubble \
     --password-store=basic --disable-features=Translate --disable-pinch --force-dark-mode --autoplay-policy=user-gesture-required \
-    "$WIS_ADRESSE/?p=tv"
+    "$WIS_ADRESSE/?p=tv&geraet=$WIS_GERAET"
 ENDE
 cat > /usr/local/bin/wis-tv-vorbereiten <<'ENDE'
 #!/bin/bash
@@ -284,10 +374,19 @@ fun zeichnen() {
         if (mitte[i] < x + 100 * f || stand == 1) an[i].SetOpacity(1); else an[i].SetOpacity(0);
     }
 }
-Plymouth.SetRefreshFunction(zeichnen);
+if (Plymouth.GetMode() == "boot") {
+    Plymouth.SetRefreshFunction(zeichnen);
+} else {
+    // Beim Ausschalten und Neustarten nur das Logo
+    auto.SetOpacity(0);
+    ziel.SetOpacity(0);
+    for (i = 0; i < anzahl; i++) aus[i].SetOpacity(0);
+}
 ENDE
 if [ ! -f /etc/wis-tv.design ]; then plymouth-set-default-theme > /etc/wis-tv.design 2>/dev/null || true; fi
-plymouth-set-default-theme -R wis
+startbild wis
+# Das Raspberry-Paket stellt bei jeder Aktualisierung wieder sein eigenes Bild ein, deshalb diese Fassung behalten
+if dpkg -s rpd-plym-splash >/dev/null 2>&1; then apt-mark hold rpd-plym-splash; fi
 # Das Startbild beendet wis-tv-vorbereiten selbst, sonst wäre dazwischen kurz die Textkonsole zu sehen
 systemctl mask plymouth-quit.service
 if [ -f "$BOOT/cmdline.txt" ]; then
@@ -333,7 +432,10 @@ sag '6/6  Beim Einschalten starten'
 systemctl daemon-reload
 systemctl disable getty@tty1.service 2>/dev/null || true
 systemctl set-default multi-user.target
-systemctl enable wis-tv.service wis-tv-neustart.timer
+systemctl enable wis-tv.service wis-tv-neustart.timer wis-tv-steuerung.service
+
+printf '%s\n' "$VERSION" > /etc/wis-tv.version
+pruefen || abbruch 'Es fehlt noch etwas, siehe oben. Bitte diese Liste fotografieren.'
 
 sag 'Fertig. Jetzt neu starten: sudo reboot'
 echo 'Danach erscheint am Fernseher ein QR-Code. Mit dem Handy scannen, anmelden, Code vergleichen und freigeben.'

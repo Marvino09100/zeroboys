@@ -123,7 +123,7 @@ const ok = (n) => console.log('ok  ' + n);
     ok('Keine Kundendaten auf dem Fernseher, keine weiteren Rechte');
 
     // Zweiter Fernseher bleibt unabhängig, Verwaltung sperrt
-    const tv2 = await page({ viewport: { width: 1280, height: 720 } }); await tv2.goto(base + '?p=tv');
+    let tv2 = await page({ viewport: { width: 1280, height: 720 } }); await tv2.goto(base + '?p=tv');
     await m.goto(base + '?p=fernseher'); await m.fill('[name=c]', (await tv2.locator('.tv-code').innerText()).toLowerCase()); await m.click('text=Weiter');
     await m.fill('[name=name]', 'hebebühne 1'); await m.click('text=Freigeben'); await m.waitForSelector('text=Diesen Namen gibt es schon'); await m.fill('[name=name]', 'Annahme'); await m.click('text=Freigeben'); await m.waitForURL(/id=2/);
     await m.goto(base + '?p=reset&id=1'); await m.click('.cast summary'); await m.click('.cast button:text("Hebebühne 1")'); await show('Zündung an'); await tv2.waitForTimeout(2000); assert.match(await tv2.locator('#bild').innerText(), /Heute/);
@@ -148,10 +148,26 @@ const ok = (n) => console.log('ok  ' + n);
     await m.uncheck('[name=clock]'); await m.uncheck('[name=qr]'); await m.fill('[name=text]', ''); await m.click('button:text-is("Speichern")'); await tv2.waitForFunction(() => !document.querySelector('.tv-now') && document.querySelector('.tv-idle section'));
     await m.click('text=Standard wiederherstellen'); await tv2.waitForFunction(() => document.body.className === 'theme-petrol accent-tuerkis' && document.querySelector('.tv-clock'));
     ok('Design je Fernseher durch jeden Mitarbeiter, Lesbarkeit, Hintergrundbild');
+
+    // Neu starten und ausschalten: Dienst am Pi mit eigenem Schlüssel, Browser nennt nur die Prüfsumme
+    const secret = 'ab'.repeat(32), sum = require('crypto').createHash('sha256').update(secret).digest('hex'), agent = async (k = secret) => (await fetch(base + '?p=tv&befehl=1', { headers: { 'X-Wis-Geraet': k } })).text();
+    assert.equal(await agent(), 'unbekannt'); assert.equal(await agent(sum), 'unbekannt'); assert.equal(await agent(''), 'unbekannt');
+    await m.goto(base + '?p=fernseher&id=2'); await m.waitForSelector('text=mit dem aktuellen Raspberry-Pi-Skript'); assert.equal(await m.locator('.power').count(), 0);
+    const cs = await m.locator('[name=csrf]').first().inputValue(), order = (aktion, x = m) => x.request.post(base + '?p=fernseher&id=2', { form: { csrf: cs, aktion } }); await order('ausschalten'); assert.equal(db("echo val('SELECT command FROM screens WHERE id = 2');"), '', 'Ohne Dienst kein Befehl');
+    await tv2.goto(base + `?p=tv&geraet=${sum}`); await tv2.waitForFunction(() => document.querySelector('.tv-clock')); assert.equal(await agent(), 'nichts'); assert.equal(await agent(sum), 'unbekannt', 'Prüfsumme ist kein Schlüssel');
+    db("q('UPDATE screens SET created_at = ?', [now()]);"); await m.reload(); await m.click('.power summary'); await m.click('text=Jetzt neu starten'); await m.waitForSelector('text=noch eine Minute warten'); assert.equal(await agent(), 'nichts'); db("q('UPDATE screens SET created_at = ?', [date('Y-m-d H:i:s', time() - 90)]);");
+    await m.click('.power summary'); await m.locator('.power').scrollIntoViewIfNeeded(); await shot(m, 'neustart'); await m.click('text=Jetzt neu starten'); await m.waitForSelector('text=Das Gerät startet neu');
+    await tv2.locator('#bild:has-text("Wird neu gestartet")').waitFor(); await shot(tv2, 'neustart-tv'); assert.equal(await agent(), 'neustart'); assert.equal(await agent(), 'nichts', 'Jeder Befehl nur einmal');
+    db("q('UPDATE screens SET command_at = command_at - 26');"); await tv2.waitForFunction(() => document.querySelector('.tv-clock'));
+    await order('ausschalten'); db("q('UPDATE screens SET command_at = command_at - 61');"); assert.equal(await agent(), 'nichts', 'Alte Befehle verfallen');
+    await order('ausschalten'); assert.equal(await agent(), 'ausschalten'); db("q('UPDATE screens SET last_seen = last_seen - 100, command_at = command_at - 100');");
+    const p3 = await tv2.context().newPage(); await tv2.close(); db("q('UPDATE screens SET last_seen = last_seen - 100');"); await m.goto(base + '?p=fernseher&id=2'); await m.waitForSelector('text=Das Gerät wurde ausgeschaltet'); await p3.goto(base + '?p=tv'); tv2 = p3; await tv2.waitForFunction(() => document.querySelector('.tv-clock'));
+    await fetch(base + '?p=fernseher&id=2', { method: 'POST', body: new URLSearchParams({ aktion: 'neustart' }), redirect: 'manual' }); assert.equal(db("echo val('SELECT command FROM screens WHERE id = 2');"), 'ausschalten', 'Nur angemeldet');
+    ok('Neu starten und ausschalten, nur einmal, nur mit Schlüssel, verfällt');
     const old = (await tv.context().cookies())[0].value;
     await c.goto(base + '?p=fernseher'); await c.click('.row:has-text("Hebebühne 1")'); await c.click('text=Bildschirm löschen'); await shot(c, 'loeschen'); await c.click('text=Endgültig löschen'); await c.waitForSelector('text=wurde gelöscht'); await show('Fernseher koppeln');
     assert.notEqual((await tv.context().cookies())[0].value, old, 'Gesperrtes Gerät bekommt ein neues Geheimnis');
-    assert.equal(db("echo val('SELECT COUNT(*) FROM screens'), val(\"SELECT COUNT(*) FROM audit WHERE entity = 'fernseher'\");"), '14');
+    assert.equal(db("echo val('SELECT COUNT(*) FROM screens'), val(\"SELECT COUNT(*) FROM audit WHERE entity = 'fernseher'\");"), '17');
     ok('Mehrere Fernseher, Einstellungen, Sperren');
 
     // Massenhafte Aufrufe ohne Kopplung werden begrenzt
