@@ -33,7 +33,7 @@ const php = spawn('php', ['-S', 'localhost:8125', '-t', path.join(root, 'public'
     };
     const p = await login('chef');
     const body = () => p.locator('main').innerText();
-    assert.equal(php1("echo val('PRAGMA user_version'), val('SELECT COUNT(*) FROM customers'), val(\"SELECT COUNT(*) FROM audit WHERE action IN ('Geändert','Gelöscht')\");"), '1032');
+    assert.equal(php1("echo val('PRAGMA user_version'), val('SELECT COUNT(*) FROM customers'), val(\"SELECT COUNT(*) FROM audit WHERE action IN ('Geändert','Gelöscht')\");"), '1132');
     console.log('ok  Update der Datenbank ohne Datenverlust, Protokollfristen');
 
     assert.equal((await p.goto(base + '?p=datenschutz')).status(), 404);

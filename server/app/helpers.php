@@ -182,6 +182,7 @@ function icon(string $name): string
         'kunden' => 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4.5 3.5-6.5 8-6.5s8 2 8 6.5',
         'resets' => 'M20 11a8 8 0 1 0-2.3 6.5M20 4v7h-7',
         'tipps' => 'M9 18h6M10 21.5h4M12 2.5a6.5 6.5 0 0 0-3.8 11.8c.6.5.8 1 .8 1.7h6c0-.7.2-1.2.8-1.7A6.5 6.5 0 0 0 12 2.5z',
+        'statistik' => 'M4 3v18h17M8.5 17v-5M13 17V7M17.5 17v-8',
         'verwaltung' => 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM9 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
         'konto' => 'M12 21.5a9.5 9.5 0 1 0 0-19 9.5 9.5 0 0 0 0 19zM12 12.5a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM6 19c1-3 3.3-4 6-4s5 1 6 4',
     ][$name];
@@ -200,7 +201,7 @@ function render(string $title, callable $body, string $active = ''): void
         $u = null; // Bis Passwort und zweiter Faktor stehen, keine Navigation
     }
     $shop = setting('shop', 'Werkstatt');
-    $nav = ['start' => 'Start', 'termine' => 'Termine', 'kunden' => 'Kunden', 'resets' => 'Service-Reset', 'tipps' => 'Tipps & Tricks'];
+    $nav = ['start' => 'Start', 'termine' => 'Termine', 'kunden' => 'Kunden', 'resets' => 'Service-Reset', 'tipps' => 'Tipps & Tricks', 'statistik' => 'Statistik'];
     if (is_admin()) {
         $nav['verwaltung'] = 'Verwaltung';
     }
@@ -238,6 +239,7 @@ function render(string $title, callable $body, string $active = ''): void
             <summary aria-label="Konto"><?= icon('konto') ?></summary>
             <div>
                 <strong><?= h($u['name']) ?></strong>
+                <a href="<?= h(url('statistik')) ?>">Statistik</a>
                 <a href="<?= h(url('fernseher')) ?>">Fernseher</a>
                 <?php if (is_admin()): ?><a href="<?= h(url('verwaltung')) ?>">Verwaltung</a><?php endif ?>
                 <a href="<?= h(url('rechtliches')) ?>">Rechtliche Dokumente</a>

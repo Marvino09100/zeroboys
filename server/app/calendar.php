@@ -8,7 +8,7 @@ const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'A
 const CONTACT_WAYS = ['E-Mail', 'Telefon', 'SMS'];
 
 const APPOINTMENT_SQL = 'SELECT a.*, c.first_name, c.last_name, c.company, c.phone, c.mobile, v.make, v.model, v.plate,
-    (SELECT group_concat(t.user_id || \':\' || t.answer) FROM attendance t JOIN users u ON u.id = t.user_id AND u.active = 1
+    (SELECT group_concat(t.user_id || \':\' || t.answer) FROM attendance t JOIN users u ON u.id = t.user_id AND u.active = 1 AND u.attends = 1
         WHERE t.appointment_id = a.id AND t.slot = a.date || \' \' || a.start || \' \' || a.until AND t.user_id IS NOT a.created_by) AS answers
     FROM appointments a
     LEFT JOIN customers c ON c.id = a.customer_id LEFT JOIN vehicles v ON v.id = a.vehicle_id';
@@ -53,11 +53,17 @@ function is_creator(array $a): bool
     return (int) $a['created_by'] === (int) current_user()['id'];
 }
 
-/** Farbe in den Übersichten: für den Ersteller der Stand aller Antworten, sonst die eigene Antwort. */
+/** Wer nicht antwortet (Ersteller oder in der Verwaltung ausgeschlossen), sieht den Stand aller Antworten. */
+function can_answer(array $a): bool
+{
+    return !is_creator($a) && current_user()['attends'];
+}
+
+/** Farbe in den Übersichten: die eigene Antwort, sonst der Stand aller Antworten. */
 function answer_class(array $a): string
 {
     $all = $a['status'] === 'Geplant' ? answers($a) : [];
-    if (is_creator($a)) {
+    if (!can_answer($a)) {
         return match (true) {
             !$all => '',
             !in_array(false, $all, true) => ' yes',
@@ -85,6 +91,9 @@ function answer_action(array $a, string $action): ?string
     if (is_creator($a)) {
         return 'Sie haben den Termin selbst angelegt. Zu- und absagen können nur die anderen.';
     }
+    if (!can_answer($a)) {
+        return 'Sie nehmen nicht an den Zu- und Absagen teil. Das legt die Verwaltung fest.';
+    }
     if ($a['status'] !== 'Geplant' || $a['date'] < date('Y-m-d')) {
         return 'Für diesen Termin ist keine Antwort mehr möglich.';
     }
@@ -106,17 +115,17 @@ function answer_section(array $a): void
     $all = answers($a);
     $open = $a['status'] === 'Geplant' && $a['date'] >= date('Y-m-d');
     $names = ['yes' => [], 'no' => [], 'open' => []];
-    foreach (rows('SELECT id, name FROM users WHERE active = 1 AND id IS NOT ? ORDER BY fold(name)', [$a['created_by']]) as $u) {
+    foreach (rows('SELECT id, name FROM users WHERE active = 1 AND attends = 1 AND id IS NOT ? ORDER BY fold(name)', [$a['created_by']]) as $u) {
         $names[!isset($all[$u['id']]) ? 'open' : ($all[$u['id']] ? 'yes' : 'no')][] = $u['name'];
     }
     $me = (int) current_user()['id'];
-    $moved = !isset($all[$me]) && !is_creator($a) && val('SELECT 1 FROM attendance WHERE appointment_id = ? AND user_id = ?', [$a['id'], $me]);
-    if (!$all && !$open) {
+    $moved = !isset($all[$me]) && can_answer($a) && val('SELECT 1 FROM attendance WHERE appointment_id = ? AND user_id = ?', [$a['id'], $me]);
+    if (!$all && (!$open || !$names['open'])) {
         return;
     } ?>
     <h2 id="teilnahme">Teilnahme</h2>
     <section class="card answers">
-        <?php if ($open && !is_creator($a)): ?>
+        <?php if ($open && can_answer($a)): ?>
             <?php if ($moved): ?><p class="flash warn">Der Termin wurde seit Ihrer Antwort verschoben. Bitte antworten Sie noch einmal.</p><?php endif ?>
             <form method="post" action="<?= h(url('termin', ['id' => $a['id']])) ?>" class="buttons"><?= csrf_field() ?>
                 <button class="btn yes" name="aktion" value="zusage" aria-pressed="<?= ($all[$me] ?? null) === true ? 'true' : 'false' ?>">✓ Ich nehme teil</button>
@@ -130,7 +139,7 @@ function answer_section(array $a): void
 /** Erklärt die Farben unter den Übersichten. */
 function answer_legend(): void
 { ?>
-    <p class="legend hint"><span class="key yes"></span> zugesagt <span class="key no"></span> abgesagt <span class="key mixed"></span> teils, teils. Bei eigenen Terminen zählen die Antworten der anderen, sonst Ihre eigene.</p>
+    <p class="legend hint"><span class="key yes"></span> zugesagt <span class="key no"></span> abgesagt <span class="key mixed"></span> teils, teils. <?= current_user()['attends'] ? 'Bei eigenen Terminen zählen die Antworten der anderen, sonst Ihre eigene.' : 'Es zählen die Antworten aller, die gefragt sind.' ?></p>
 <?php }
 
 /** Ausführliche Liste, z. B. für Tagesansicht, Startseite und Kundenseite. */

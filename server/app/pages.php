@@ -684,12 +684,13 @@ function page_verwaltung(): void
             <?php foreach ($users as $u): ?>
                 <details class="row-details">
                     <summary><span class="grow"><strong><?= h($u['name']) ?></strong> <small><?= h($u['username']) ?></small></span>
-                        <span class="tag"><?= h(ROLES[$u['role']]) ?></span><?php if (!$u['active']): ?><span class="tag late">Gesperrt</span><?php endif ?><?php if (!has_factor($u)): ?><span class="tag soon">Zweiter Faktor fehlt</span><?php endif ?>
+                        <span class="tag"><?= h(ROLES[$u['role']]) ?></span><?php if (!$u['active']): ?><span class="tag late">Gesperrt</span><?php elseif (!$u['attends']): ?><span class="tag">Ohne Zu-/Absagen</span><?php endif ?><?php if (!has_factor($u)): ?><span class="tag soon">Zweiter Faktor fehlt</span><?php endif ?>
                         <small><?= $u['last_login'] ? 'zuletzt ' . h(de_date($u['last_login'])) : 'noch nie angemeldet' ?></small></summary>
                     <form method="post" action="<?= h(url('verwaltung')) ?>" class="form"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $u['id'] ?>">
                         <label>Name<input name="name" required maxlength="80" value="<?= h($u['name']) ?>"></label>
                         <label>Rolle<select name="role"><?php foreach (ROLES as $k => $r): ?><option value="<?= $k ?>"<?= $u['role'] === $k ? ' selected' : '' ?>><?= h($r) ?></option><?php endforeach ?></select></label>
                         <label>Zugang<select name="active"><option value="1">Aktiv</option><option value="0"<?= $u['active'] ? '' : ' selected' ?>>Gesperrt</option></select></label>
+                        <label>Zu- und Absagen bei Terminen<select name="attends"><option value="1">Wird gefragt</option><option value="0"<?= $u['attends'] ? '' : ' selected' ?>>Ausgeschlossen</option></select></label>
                         <label>Neues Startpasswort<input type="password" name="password" autocomplete="new-password" placeholder="leer = unverändert"></label>
                         <label>Passkeys und Authenticator-App<select name="faktoren"><option value="">Unverändert</option><option value="weg">Zurücksetzen (Gerät verloren)</option></select></label>
                         <div class="buttons wide"><button class="btn primary" name="aktion" value="benutzer">Speichern</button></div>
@@ -765,7 +766,8 @@ function admin_action(string $action): ?string
         if ($id === (int) current_user()['id'] && $pw !== '') {
             return 'Ihr eigenes Passwort ändern Sie unten im Menü über „Passwort ändern“.';
         }
-        q('UPDATE users SET name = ?, role = ?, active = ? WHERE id = ?', [post('name'), $role, $active, $id]);
+        $attends = in_array(post('attends'), ['0', '1'], true) ? (int) post('attends') : (int) $u['attends'];
+        q('UPDATE users SET name = ?, role = ?, active = ?, attends = ? WHERE id = ?', [post('name'), $role, $active, $attends, $id]);
         if ($role !== $u['role']) {
             audit('Rolle geändert: ' . ROLES[$role], 'benutzer', $id);
         }

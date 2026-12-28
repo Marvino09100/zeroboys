@@ -25,7 +25,7 @@ const same = { // Eingabe: erwartet, null = unklar
     console.log('ok  Gleiche Schreibweise im Browser');
     // Vorhandene Kennzeichen beim Update vereinheitlichen
     const env = { WIS_DATA_DIR: data };
-    php(`q("INSERT INTO customers (last_name,created_at,updated_at) VALUES ('A','x','x')"); foreach (['hgw-m 201','K AB 12','HGWM201','AB-123-CD'] as $k) q("INSERT INTO vehicles (customer_id,make,plate,created_at,updated_at) VALUES (1,'VW',?,'x','x')", [$k]); db()->exec('DROP TABLE attendance; DROP TABLE checklist; DROP TABLE screen_images; DROP TABLE screens; DROP TABLE pairings; PRAGMA user_version = 5');`, env);
+    php(`q("INSERT INTO customers (last_name,created_at,updated_at) VALUES ('A','x','x')"); foreach (['hgw-m 201','K AB 12','HGWM201','AB-123-CD'] as $k) q("INSERT INTO vehicles (customer_id,make,plate,created_at,updated_at) VALUES (1,'VW',?,'x','x')", [$k]); db()->exec('DROP TABLE attendance; ALTER TABLE users DROP COLUMN attends; DROP TABLE checklist; DROP TABLE screen_images; DROP TABLE screens; DROP TABLE pairings; PRAGMA user_version = 5');`, env);
     assert.equal(php(`echo json_encode(array_map('array_values', rows('SELECT plate, version FROM vehicles ORDER BY id')));`, env), '[["HGW M 201",2],["K AB 12",1],["HGWM201",1],["AB-123-CD",1]]');
     console.log('ok  Vorhandene Kennzeichen vereinheitlicht');
   } catch (e) { console.error('FEHLER', e); process.exitCode = 1; } finally { await browser.close(); fs.rmSync(data, { recursive: true, force: true }); }

@@ -200,6 +200,11 @@ function migrate(PDO $p): void
             appointment_id INTEGER NOT NULL REFERENCES appointments(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
             answer INTEGER NOT NULL, slot TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (appointment_id, user_id)) WITHOUT ROWID;
         ",
+        // Ältere Termine konnten nicht beantwortet werden und zählen in der Statistik nicht als unbeantwortet
+        11 => "
+        ALTER TABLE users ADD COLUMN attends INTEGER NOT NULL DEFAULT 1;
+        INSERT OR IGNORE INTO settings (key, value) VALUES ('attendance_since', date('now', 'localtime'));
+        ",
     ];
     if ((int) $p->query('PRAGMA user_version')->fetchColumn() >= max(array_keys($steps))) {
         return;

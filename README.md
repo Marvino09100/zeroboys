@@ -10,7 +10,8 @@ Webanwendung für Kfz-Werkstätten mit Windows-Desktopanwendung. Beide arbeiten 
 | Service-Reset | Schritt-für-Schritt-Anleitungen je Hersteller und Modell |
 | Tipps & Tricks | Werkstattwissen nach Bereich und Hersteller |
 | Start | Schnellsuche und fällige HU- und Servicetermine |
-| Teilnahme an Terminen | Alle außer dem Ersteller können zu- oder absagen, Farben in Tages-, Wochen- und Monatsansicht |
+| Teilnahme an Terminen | Alle außer dem Ersteller können zu- oder absagen, Farben in Tages-, Wochen- und Monatsansicht, einzelne Benutzer in der Verwaltung ausschließbar |
+| Statistik | Arbeiten, Termine und Kunden je Jahr mit Vorjahresvergleich, Zu- und Absagen je Person |
 | Fernseher | Anzeige an der Hebebühne, z. B. mit Raspberry Pi: Arbeitsansicht, Checkliste, Anleitungen Schritt für Schritt, Fotos. Fernbedienung per Handy, Design je Bildschirm, Raspberry Pi neu starten und ausschalten |
 | Verwaltung | Mitarbeiterkonten, Backup, Protokoll (nur Administratoren). Rollen: Mitarbeiter, Manager, Administrator |
 | Rechtliche Dokumente | Datenschutzunterlagen, aus Ihren Firmenangaben gefüllt, als Word-Datei oder PDF, dazu jährliche Löschprüfung |
@@ -27,6 +28,7 @@ Webanwendung für Kfz-Werkstätten mit Windows-Desktopanwendung. Beide arbeiten 
 - `tests/calendar.js`: Test von Terminkalender und Erinnerungen
 - `tests/roles.js`: Test der Rollen und des Datenbank-Updates
 - `tests/tv.js`: Test von Fernseher, Fernbedienung und Checklisten
+- `tests/stats.js`: Test der Statistik und des Ausschlusses von den Zu- und Absagen
 - `tests/plates.js`: Test der Schreibweise von Kennzeichen
 - `tests/mfa.js`: Test von Passkeys, Authenticator-App und Notfallcodes
 
