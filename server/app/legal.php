@@ -224,7 +224,7 @@ function legal_content(string $key): array
                     ['Rechtsgrundlage', 'Art. 6 Abs. 1 Buchst. b DSGVO; für Historie nach Auftragsende und Ansprechpartner Buchst. f'],
                     ['Interessenabwägung', 'Interesse: fachgerechte, sichere Arbeit und Klärung von Ansprüchen. Betroffene erwarten eine Historie in ihrer Werkstatt, die Daten sind wenig sensibel, die Speicherung ist befristet und ein Widerspruch möglich. Das Interesse überwiegt daher.'],
                     ['Betroffene', 'Kunden, Interessenten mit Termin, Ansprechpartner von Firmenkunden, Halter und Überbringer'],
-                    ['Daten', 'Kontaktdaten, Fahrzeugdaten einschließlich Kennzeichen und Fahrgestellnummer, Arbeiten, Teile, Kilometerstände, Fälligkeiten, Termine, Notizen, Datum der Datenschutzhinweise; bei Terminen Checkliste mit Name und Zeit des Mitarbeiters'],
+                    ['Daten', 'Kontaktdaten, Fahrzeugdaten einschließlich Kennzeichen und Fahrgestellnummer, Arbeiten, Teile, Kilometerstände, Fälligkeiten, Termine, Notizen, Datum der Datenschutzhinweise; bei Terminen Checkliste sowie Zu- und Absagen mit Name und Zeit des Mitarbeiters'],
                     ['Empfänger', "$processors. Im Einzelfall Teilelieferanten, Partnerbetriebe, Prüforganisationen, Versicherungen, Leasinggeber"],
                     ['Drittland', $third],
                     ['Löschung', "Löschprüfung, wenn seit dem Ende des Jahres mit dem letzten Vorgang $years Jahre vergangen sind; Termine ohne erfassten Kunden nach 12 Monaten; Backups 30 Tage länger"],

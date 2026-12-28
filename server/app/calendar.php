@@ -7,7 +7,10 @@ const WEEKDAYS = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Sa
 const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 const CONTACT_WAYS = ['E-Mail', 'Telefon', 'SMS'];
 
-const APPOINTMENT_SQL = 'SELECT a.*, c.first_name, c.last_name, c.company, c.phone, c.mobile, v.make, v.model, v.plate FROM appointments a
+const APPOINTMENT_SQL = 'SELECT a.*, c.first_name, c.last_name, c.company, c.phone, c.mobile, v.make, v.model, v.plate,
+    (SELECT group_concat(t.user_id || \':\' || t.answer) FROM attendance t JOIN users u ON u.id = t.user_id AND u.active = 1
+        WHERE t.appointment_id = a.id AND t.slot = a.date || \' \' || a.start || \' \' || a.until AND t.user_id IS NOT a.created_by) AS answers
+    FROM appointments a
     LEFT JOIN customers c ON c.id = a.customer_id LEFT JOIN vehicles v ON v.id = a.vehicle_id';
 
 function weekday(string $date): string
@@ -32,15 +35,113 @@ function status_tag(array $a): string
     return $a['status'] === 'Geplant' ? '' : '<span class="tag' . ($a['status'] === 'Abgesagt' ? ' late' : '') . '">' . h($a['status']) . '</span>';
 }
 
+/* ---------- Teilnahme ---------- */
+
+/** Gültige Antworten: Benutzer => zugesagt */
+function answers(array $a): array
+{
+    $out = [];
+    foreach (array_filter(explode(',', (string) $a['answers'])) as $x) {
+        [$user, $yes] = explode(':', $x);
+        $out[(int) $user] = $yes === '1';
+    }
+    return $out;
+}
+
+function is_creator(array $a): bool
+{
+    return (int) $a['created_by'] === (int) current_user()['id'];
+}
+
+/** Farbe in den Übersichten: für den Ersteller der Stand aller Antworten, sonst die eigene Antwort. */
+function answer_class(array $a): string
+{
+    $all = $a['status'] === 'Geplant' ? answers($a) : [];
+    if (is_creator($a)) {
+        return match (true) {
+            !$all => '',
+            !in_array(false, $all, true) => ' yes',
+            !in_array(true, $all, true) => ' no',
+            default => ' mixed',
+        };
+    }
+    $mine = $all[(int) current_user()['id']] ?? null;
+    return $mine === null ? '' : ($mine ? ' yes' : ' no');
+}
+
+function answer_tags(array $a): string
+{
+    if ($a['status'] !== 'Geplant') {
+        return '';
+    }
+    $yes = count(array_filter(answers($a)));
+    $no = count(answers($a)) - $yes;
+    $tag = fn (int $n, string $class, string $sign, string $word) => $n ? "<span class=\"tag $class\" title=\"$n $word\"><span aria-hidden=\"true\">$sign $n</span><span class=\"sr\">$n $word</span></span>" : '';
+    return $tag($yes, 'good', '✓', 'zugesagt') . $tag($no, 'late', '✗', 'abgesagt');
+}
+
+function answer_action(array $a, string $action): ?string
+{
+    if (is_creator($a)) {
+        return 'Sie haben den Termin selbst angelegt. Zu- und absagen können nur die anderen.';
+    }
+    if ($a['status'] !== 'Geplant' || $a['date'] < date('Y-m-d')) {
+        return 'Für diesen Termin ist keine Antwort mehr möglich.';
+    }
+    $me = current_user()['id'];
+    if ($action === 'offen') {
+        q('DELETE FROM attendance WHERE appointment_id = ? AND user_id = ?', [$a['id'], $me]);
+        flash('Ihre Antwort wurde zurückgenommen.');
+        return null;
+    }
+    q('INSERT INTO attendance (appointment_id, user_id, answer, slot, at) VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT(appointment_id, user_id) DO UPDATE SET answer = excluded.answer, slot = excluded.slot, at = excluded.at',
+        [$a['id'], $me, $action === 'zusage' ? 1 : 0, "{$a['date']} {$a['start']} {$a['until']}", now()]);
+    flash($action === 'zusage' ? 'Sie haben zugesagt.' : 'Sie haben abgesagt.');
+    return null;
+}
+
+function answer_section(array $a): void
+{
+    $all = answers($a);
+    $open = $a['status'] === 'Geplant' && $a['date'] >= date('Y-m-d');
+    $names = ['yes' => [], 'no' => [], 'open' => []];
+    foreach (rows('SELECT id, name FROM users WHERE active = 1 AND id IS NOT ? ORDER BY fold(name)', [$a['created_by']]) as $u) {
+        $names[!isset($all[$u['id']]) ? 'open' : ($all[$u['id']] ? 'yes' : 'no')][] = $u['name'];
+    }
+    $me = (int) current_user()['id'];
+    $moved = !isset($all[$me]) && !is_creator($a) && val('SELECT 1 FROM attendance WHERE appointment_id = ? AND user_id = ?', [$a['id'], $me]);
+    if (!$all && !$open) {
+        return;
+    } ?>
+    <h2 id="teilnahme">Teilnahme</h2>
+    <section class="card answers">
+        <?php if ($open && !is_creator($a)): ?>
+            <?php if ($moved): ?><p class="flash warn">Der Termin wurde seit Ihrer Antwort verschoben. Bitte antworten Sie noch einmal.</p><?php endif ?>
+            <form method="post" action="<?= h(url('termin', ['id' => $a['id']])) ?>" class="buttons"><?= csrf_field() ?>
+                <button class="btn yes" name="aktion" value="zusage" aria-pressed="<?= ($all[$me] ?? null) === true ? 'true' : 'false' ?>">✓ Ich nehme teil</button>
+                <button class="btn no" name="aktion" value="absage" aria-pressed="<?= ($all[$me] ?? null) === false ? 'true' : 'false' ?>">✗ Ich nehme nicht teil</button>
+                <?php if (isset($all[$me])): ?><button class="btn" name="aktion" value="offen">Antwort zurücknehmen</button><?php endif ?></form>
+        <?php endif;
+        details(['Zugesagt' => h(implode(', ', $names['yes'])), 'Abgesagt' => h(implode(', ', $names['no']))] + ($open ? ['Noch keine Antwort' => h(implode(', ', $names['open']))] : [])) ?>
+    </section>
+<?php }
+
+/** Erklärt die Farben unter den Übersichten. */
+function answer_legend(): void
+{ ?>
+    <p class="legend hint"><span class="key yes"></span> zugesagt <span class="key no"></span> abgesagt <span class="key mixed"></span> teils, teils. Bei eigenen Terminen zählen die Antworten der anderen, sonst Ihre eigene.</p>
+<?php }
+
 /** Ausführliche Liste, z. B. für Tagesansicht, Startseite und Kundenseite. */
 function appointment_list(array $list, bool $withDate): void
 { ?>
     <div class="card list">
         <?php foreach ($list as $a): ?>
-            <a class="row<?= $a['status'] === 'Abgesagt' ? ' off' : '' ?>" href="<?= h(url('termin', ['id' => $a['id']])) ?>">
+            <a class="row<?= $a['status'] === 'Abgesagt' ? ' off' : '' ?><?= answer_class($a) ?>" href="<?= h(url('termin', ['id' => $a['id']])) ?>">
                 <span class="when"><?php if ($withDate): ?><?= h(substr(weekday($a['date']), 0, 2) . ', ' . de_date($a['date'])) ?><br><?php endif ?><strong><?= h($a['start']) ?></strong>–<?= h($a['until']) ?></span>
                 <span class="grow"><strong><?= h($a['title']) ?></strong><br><small><?= h(implode(' · ', array_filter([appointment_who($a), appointment_car($a)]))) ?></small></span>
-                <?= plate((string) $a['plate']) ?><span class="tags"><?= status_tag($a) ?></span>
+                <?= plate((string) $a['plate']) ?><span class="tags"><?= answer_tags($a) . status_tag($a) ?></span>
             </a>
         <?php endforeach ?>
     </div>
@@ -65,9 +166,9 @@ function month_grid(string $d, DateTimeImmutable $from, DateTimeImmutable $to, a
             $own = $days[$date] ?? [];
             $count = count(array_filter($own, fn ($a) => $a['status'] !== 'Abgesagt')); ?>
             <section class="mday<?= $date === date('Y-m-d') ? ' today' : '' ?><?= substr($date, 0, 7) === substr($d, 0, 7) ? '' : ' other' ?>">
-                <a class="num" href="<?= $link($date, 'tag') ?>" aria-label="<?= h(weekday($date) . ', ' . de_date($date) . ', ' . ($count === 1 ? '1 Termin' : "$count Termine")) ?>"><span><?= $t->format('j') ?></span><?php if ($count): ?><b><?= $count ?></b><?php endif ?></a>
+                <a class="num" href="<?= $link($date, 'tag') ?>" aria-label="<?= h(weekday($date) . ', ' . de_date($date) . ', ' . ($count === 1 ? '1 Termin' : "$count Termine")) ?>"><span><?= $t->format('j') ?></span><?php if ($count): ?><b><?= $count ?></b><?php endif ?><span class="dots" aria-hidden="true"><?php foreach (array_slice(array_filter(array_map('answer_class', $own)), 0, 4) as $c): ?><i class="key<?= $c ?>"></i><?php endforeach ?></span></a>
                 <?php foreach (array_slice($own, 0, 3) as $a): ?>
-                    <a class="mini<?= ['Erledigt' => ' done', 'Abgesagt' => ' off'][$a['status']] ?? '' ?>" href="<?= h(url('termin', ['id' => $a['id']])) ?>" title="<?= h("{$a['start']}–{$a['until']} {$a['title']}, " . appointment_who($a)) ?>"><?= h($a['start']) ?> <strong><?= h($a['title']) ?></strong></a>
+                    <a class="mini<?= ['Erledigt' => ' done', 'Abgesagt' => ' off'][$a['status']] ?? answer_class($a) ?>" href="<?= h(url('termin', ['id' => $a['id']])) ?>" title="<?= h("{$a['start']}–{$a['until']} {$a['title']}, " . appointment_who($a)) ?>"><?= h($a['start']) ?> <strong><?= h($a['title']) ?></strong></a>
                 <?php endforeach ?>
                 <?php if (count($own) > 3): ?><a class="more-days" href="<?= $link($date, 'tag') ?>">+ <?= count($own) - 3 ?> weitere</a><?php endif ?>
             </section>
@@ -124,16 +225,19 @@ function page_termine(): void
                         <header><a href="<?= $link($date, 'tag') ?>"><strong><?= h(WEEKDAYS[$i]) ?></strong> <?= h(date('d.m.', strtotime($date))) ?></a>
                             <a class="plus" href="<?= h(url('formular', ['typ' => 'termin', 'd' => $date])) ?>" aria-label="Neuer Termin am <?= h(WEEKDAYS[$i] . ', ' . de_date($date)) ?>">+</a></header>
                         <?php foreach ($own as $a): ?>
-                            <a class="slot<?= ['Erledigt' => ' done', 'Abgesagt' => ' off'][$a['status']] ?? '' ?>" href="<?= h(url('termin', ['id' => $a['id']])) ?>">
+                            <a class="slot<?= ['Erledigt' => ' done', 'Abgesagt' => ' off'][$a['status']] ?? answer_class($a) ?>" href="<?= h(url('termin', ['id' => $a['id']])) ?>">
                                 <span><?= h("{$a['start']}–{$a['until']}") ?></span><strong><?= h($a['title']) ?></strong>
                                 <small><?= h(appointment_who($a)) ?></small>
                                 <?php if ($a['vehicle_id']): ?><?= $a['plate'] !== '' ? plate($a['plate']) : '<small>' . h(appointment_car($a)) . '</small>' ?><?php endif ?>
-                                <?= status_tag($a) ?></a>
+                                <?= status_tag($a) ?><?php if ($t = answer_tags($a)): ?><span class="tags left"><?= $t ?></span><?php endif ?></a>
                         <?php endforeach ?>
                     </section>
                 <?php endfor ?>
             </div>
         <?php endif;
+        if ($list) {
+            answer_legend();
+        }
     }, 'termine');
 }
 
@@ -146,6 +250,12 @@ function page_termin(): void
                 flash($err, 'bad');
             }
             redirect(url('termin', ['id' => $a['id']]) . '#checkliste');
+        }
+        if (in_array(post('aktion'), ['zusage', 'absage', 'offen'], true)) {
+            if ($err = answer_action($a, post('aktion'))) {
+                flash($err, 'bad');
+            }
+            redirect(url('termin', ['id' => $a['id']]));
         }
         $status = post('status');
         if (!in_array($status, entity('termin')['fields']['status'][3]['options'], true)) {
@@ -171,9 +281,10 @@ function page_termin(): void
                 'Notizen' => text($a['notes']),
             ]); ?>
         </section>
+        <?php answer_section($a) ?>
         <div class="buttons stack">
             <?php if ($a['status'] === 'Geplant' && $a['vehicle_id']): ?><a class="btn primary" href="<?= h(url('formular', ['typ' => 'eintrag', 'zu' => $a['vehicle_id'], 'termin' => $a['id']])) ?>">Erledigt und in Historie eintragen</a><?php endif ?>
-            <?php foreach ($a['status'] === 'Geplant' ? ['Erledigt' => 'Nur als erledigt markieren', 'Abgesagt' => 'Termin absagen'] : ['Geplant' => 'Wieder auf „Geplant“ setzen'] as $s => $label): ?>
+            <?php foreach ($a['status'] === 'Geplant' ? ['Erledigt' => 'Nur als erledigt markieren', 'Abgesagt' => 'Ganzen Termin absagen'] : ['Geplant' => 'Wieder auf „Geplant“ setzen'] as $s => $label): ?>
                 <form method="post" action="<?= h(url('termin', ['id' => $a['id']])) ?>"><?= csrf_field() ?><button class="btn" name="status" value="<?= $s ?>"><?= h($label) ?></button></form>
             <?php endforeach ?>
         </div>

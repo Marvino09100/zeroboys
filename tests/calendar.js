@@ -129,8 +129,28 @@ const ok = (n) => console.log('ok  ' + n);
     await p.goto(base + '?p=erinnerung&id=1'); assert.match(await text(), /nichts fällig/);
     ok('Erinnerungen nur mit Einwilligung, Nachricht, Vermerk');
 
-    // Rechte, Auskunft, Löschen
+    // Teilnahme: andere sagen zu oder ab, der Ersteller nicht
     const a = await login('azubi');
+    db(`q('INSERT INTO users (username,name,password_hash,role,created_at) SELECT ?,?,password_hash,?,created_at FROM users WHERE id = 1', ['max', 'Max <i>M</i>', 'manager']); q("INSERT INTO appointments (date,start,until,title,kind,guest,created_by,created_at,updated_at) VALUES (?,'10:00','11:00','Besprechung','Sonstiges','',1,?,?)", [date('Y-m-d'), now(), now()]);`);
+    const tid = db("echo val('SELECT MAX(id) FROM appointments');"), turl = base + '?p=termin&id=' + tid, cls = async (x, v = '') => { await x.goto(base + '?p=termine' + v); return (await x.locator('main a[href$="p=termin&id=' + tid + '"]').first().getAttribute('class')).split(' ').slice(1).join(' '); };
+    await p.goto(turl); assert.equal(await p.locator('.btn.yes').count(), 0); assert.match(await text(), /Noch keine Antwort\s+Azubi, Max <i>M<\/i>/);
+    await p.request.post(turl, { form: { csrf, aktion: 'zusage' } }); assert.equal(db("echo val('SELECT COUNT(*) FROM attendance');"), '0', 'Ersteller kann nicht zusagen');
+    assert.equal(await cls(a), ''); await a.goto(turl); await a.click('text=Ich nehme teil'); assert.match(await a.locator('main').innerText(), /Sie haben zugesagt/); assert.equal(await a.locator('.btn.yes').getAttribute('aria-pressed'), 'true'); if (shots) await a.screenshot({ path: path.join(shots, 'k-teilnahme.png'), fullPage: true });
+    for (const v of ['', '&ansicht=tag', '&ansicht=monat']) { assert.equal(await cls(a, v), 'yes'); assert.equal(await cls(p, v), 'yes'); }
+    const m = await login('max'); assert.equal(await cls(m), '', 'Noch nicht geantwortet'); assert.match(await m.locator('.slot:has-text("Besprechung")').innerText(), /✓ 1/); await m.goto(turl); await m.click('text=Ich nehme nicht teil');
+    assert.equal(await cls(m), 'no'); assert.equal(await cls(a), 'yes'); assert.equal(await cls(p), 'mixed'); await shot('teilnahme-woche'); await cls(p, '&ansicht=monat'); await shot('teilnahme-monat'); await cls(p, '&ansicht=tag'); await shot('teilnahme-tag');
+    await p.setViewportSize({ width: 390, height: 844 }); await cls(p, '&ansicht=monat'); await shot('teilnahme-handy'); await p.setViewportSize({ width: 1280, height: 860 });
+    await a.goto(turl); await a.click('text=Antwort zurücknehmen'); assert.equal(await cls(p), 'no'); await a.goto(turl); await a.click('text=Ich nehme teil');
+    // Verschoben: alte Antworten gelten nicht mehr
+    await p.goto(base + '?p=formular&typ=termin&id=' + tid); await p.fill('[name=until]', '12:00'); await p.fill('[name=guest]', 'Team'); await save(); assert.equal(await cls(p), ''); await a.goto(turl); assert.match(await a.locator('main').innerText(), /verschoben/); await a.click('text=Ich nehme teil'); assert.equal(await cls(p), 'yes');
+    db("q('UPDATE users SET active = 0 WHERE id = 2');"); assert.equal(await cls(p), '', 'Gesperrte zählen nicht'); db("q('UPDATE users SET active = 1 WHERE id = 2');");
+    const ac = async (aktion) => { await m.goto(turl); await m.request.post(turl, { form: { csrf: await m.locator('[name=csrf]').first().inputValue(), aktion } }); return db("echo val('SELECT group_concat(user_id || answer) FROM attendance');"); };
+    db(`q("UPDATE appointments SET status = 'Abgesagt' WHERE id = ${tid}");`); assert.equal(await ac('zusage'), '21,30'); assert.equal(await cls(p), 'off');
+    db(`q("UPDATE appointments SET status = 'Geplant', date = '2026-01-05' WHERE id = ${tid}");`); assert.equal(await ac('zusage'), '21,30', 'Vergangene Termine'); await m.goto(turl); assert.equal(await m.locator('.btn.yes').count(), 0);
+    db("q('DELETE FROM appointments WHERE id = ${tid}');".replace('${tid}', tid)); assert.equal(db("echo val('SELECT COUNT(*) FROM attendance');"), '0'); await m.close();
+    ok('Teilnahme zusagen, absagen, zurücknehmen, Farben, Verschiebung');
+
+    // Rechte, Auskunft, Löschen
     assert.equal((await a.goto(base + '?p=erinnerungen')).status(), 200);
     assert.equal((await a.goto(termin)).status(), 200); assert.equal(await a.locator('text=Löschen').count(), 0);
     assert.equal((await a.goto(base + termin.split('/').pop().replace('p=termin', 'p=loeschen&typ=termin'))).status(), 403);

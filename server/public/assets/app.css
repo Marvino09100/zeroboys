@@ -129,6 +129,17 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; } legend { padding: 0
 .theme-petrol { background: #0f2028; } .theme-schwarz { background: #000; } .theme-blau { background: #0c1d45; } .theme-gruen { background: #0e2a1c; } .theme-rot { background: #34100f; } .theme-hell { background: #f4f6f7; }
 .accent-tuerkis { background: #7fd0e2; } .accent-gelb { background: #ffd447; } .accent-orange { background: #ffa552; } .accent-gruen { background: #7ddc9a; } .accent-rot { background: #ff9a90; } .accent-grau { background: #cdd6da; }
 
+/* Teilnahme an Terminen */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } .tag:has(> .sr) { position: relative; }
+.tag.good { background: var(--ok-bg); color: var(--ok); }
+.slot.yes, .mini.yes, .row.yes { background: var(--ok-bg); box-shadow: inset 4px 0 var(--ok); } .slot.no, .mini.no, .row.no { background: var(--bad-bg); box-shadow: inset 4px 0 var(--bad); } .slot.mixed, .mini.mixed, .row.mixed { background: var(--warn-bg); box-shadow: inset 4px 0 #c98200; }
+.slot.yes, .slot.no, .slot.mixed { padding-left: .7rem; } .mini.yes, .mini.no, .mini.mixed { padding-left: .5rem; }
+:is(.slot, .mini, .row):is(.yes, .no, .mixed):hover { filter: brightness(.96); } .row:is(.yes, .no, .mixed) .tag, .row:is(.yes, .no, .mixed) small { color: var(--ink); } .row:is(.yes, .no, .mixed) .tag { background: #fff; }
+.key { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: -2px; } .key.yes { background: var(--ok); } .key.no { background: var(--bad); } .key.mixed { background: #c98200; } .legend .key:not(:first-child) { margin-left: .8rem; }
+.dots { display: none; }
+.btn.yes[aria-pressed=true] { background: var(--ok); border-color: var(--ok); color: #fff; } .btn.no[aria-pressed=true] { background: var(--bad); border-color: var(--bad); color: #fff; } .answers .buttons { margin-bottom: 1.25rem; }
+@media (max-width: 760px) { .dots, .today .num .dots { display: flex; gap: 2px; min-width: 0; height: 7px; padding: 0; background: none; } .dots .key { width: 7px; height: 7px; border-radius: 50%; } }
+
 [hidden] { display: none !important; }
 .btn:disabled { opacity: .55; cursor: default; }
 .setup { max-width: 620px; margin: 0 auto; }

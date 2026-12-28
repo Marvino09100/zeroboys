@@ -35,6 +35,8 @@ Vorher in der *Verwaltung* ein Backup herunterladen. Dann die Ordner `app`, `bin
 
 **Von Version 1.5.0 oder älter:** Vorhandene Kennzeichen werden beim Update einheitlich geschrieben, z. B. „HGW M 201“. Ohne Trennung erfasste wie „HGWM201“ sind nicht eindeutig (HGW M oder HG WM) und bleiben unverändert. Das Formular fragt beim nächsten Bearbeiten nach.
 
+**Von Version 1.9.0:** Nur den Server aktualisieren. Am Raspberry Pi und in der Windows-App ist nichts zu tun. Das *Verzeichnis* erwähnt jetzt die Zu- und Absagen zu Terminen.
+
 **Von Version 1.8.0:** Für Neustart und Ausschalten per Handy das neue `einrichten.sh` auf dem Raspberry Pi einmal ausführen und neu starten, nach dem Server. Die Kopplung bleibt erhalten.
 
 **Von Version 1.7.0:** Auf dem Raspberry Pi das neue `einrichten.sh` einmal ausführen und neu starten, dann erscheint das neue Startbild und der Mauszeiger ist weg. Erst den Server aktualisieren. Die Kopplung bleibt erhalten.

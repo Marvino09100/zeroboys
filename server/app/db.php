@@ -194,6 +194,12 @@ function migrate(PDO $p): void
         ALTER TABLE screens ADD COLUMN command_at INTEGER NOT NULL DEFAULT 0;
         ALTER TABLE screens ADD COLUMN command_sent INTEGER NOT NULL DEFAULT 0;
         ",
+        // slot: Tag und Uhrzeit, für die zugesagt wurde. Wird der Termin verschoben, gilt die Antwort nicht mehr.
+        10 => "
+        CREATE TABLE attendance (
+            appointment_id INTEGER NOT NULL REFERENCES appointments(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            answer INTEGER NOT NULL, slot TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (appointment_id, user_id)) WITHOUT ROWID;
+        ",
     ];
     if ((int) $p->query('PRAGMA user_version')->fetchColumn() >= max(array_keys($steps))) {
         return;
