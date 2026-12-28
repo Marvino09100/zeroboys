@@ -77,7 +77,7 @@ function entity(string $typ): array
                 'category' => ['Bereich', 'select', 40, ['required' => true, 'options' => ['Allgemein', 'Motor', 'Getriebe', 'Bremsen', 'Fahrwerk', 'Elektrik', 'Klima', 'Karosserie', 'Diagnose', 'Werkzeug']]],
                 'make' => ['Hersteller', 'make', 60, ['hint' => 'Leer lassen, wenn der Tipp für alle gilt']],
                 'model' => ['Modell', 'model', 80],
-                'body' => ['Beschreibung', 'textarea', 20000, ['required' => true, 'rows' => 12]],
+                'body' => ['Beschreibung', 'steps', 20000, ['required' => true, 'mode' => 'tipp']],
             ],
         ],
         'reset' => [
@@ -89,7 +89,7 @@ function entity(string $typ): array
                 'year_to' => ['Baujahr bis', 'number', 4],
                 'kind' => ['Was wird zurückgesetzt?', 'select', 40, ['required' => true, 'options' => ['Ölservice', 'Inspektion', 'Öl + Inspektion', 'Bremsen', 'Reifendruck', 'Sonstiges']]],
                 'tools' => ['Benötigtes Werkzeug / Gerät', 'text', 150, ['ph' => 'z. B. ohne Gerät möglich']],
-                'steps' => ['Schritte', 'textarea', 20000, ['required' => true, 'rows' => 10, 'hint' => 'Ein Schritt pro Zeile. Die Nummerierung erfolgt automatisch.']],
+                'steps' => ['Schritte', 'steps', 20000, ['required' => true, 'mode' => 'reset']],
                 'notes' => ['Hinweise', 'textarea', 5000],
             ],
         ],
@@ -117,7 +117,7 @@ function read_fields(array $fields): array
         if ($type === 'time' && preg_match('/^(\d{1,2})[:.](\d{2})$/', $v, $m)) {
             $v = sprintf('%02d:%s', $m[1], $m[2]);
         }
-        if ($type !== 'textarea') {
+        if (!in_array($type, ['textarea', 'steps'], true)) {
             $v = preg_replace('/\s+/u', ' ', $v);
         }
         if (!empty($o['upper'])) {

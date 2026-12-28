@@ -28,7 +28,11 @@ h1 { font-size: 2.1em; line-height: 1.15; overflow-wrap: anywhere; } h2 { font-s
 .tv-checks li { position: relative; padding-left: 1.7em; font-weight: 600; } .tv-checks li::before { content: ""; position: absolute; left: 0; top: .42em; width: 1em; height: 1em; border: .1em solid var(--accent); border-radius: .18em; }
 .tv-checks .done { color: var(--dim); font-weight: 400; } .tv-checks .done::before { content: "✓"; border-color: #58c07f; background: #58c07f; color: var(--bg); font-size: 1em; line-height: .85; text-align: center; font-weight: 700; }
 .tv-text { max-width: 60em; overflow-wrap: anywhere; } .tv-note { margin-bottom: .8em; padding: .4em .7em; border-left: .3em solid #ffb84d; background: var(--note); }
-.tv-steps { list-style: none; counter-reset: s; } .tv-steps li { counter-increment: s; position: relative; margin: .25em 0; padding: .5em .8em .5em 2.6em; border-radius: .3em; color: var(--dim); overflow-wrap: anywhere; }
+.tv-steps { counter-reset: s; } .tv-steps ol, .tv-text ol, .tv-text ul { list-style: none; margin: 0; padding: 0; } .tv-steps h2, .tv-text h2 { margin: .7em 0 .25em; font-size: 1.1em; }
+.sub { position: relative; padding-left: 1.2em; } .sub::before { content: "–"; position: absolute; left: .2em; }
+.care { margin: .3em 0; padding: .3em .6em; border-left: .25em solid #ffb84d; background: var(--note); } .tv-steps .now .care { background: none; border-color: currentColor; }
+.tv-text { counter-reset: t; } .tv-text p { margin: 0 0 .5em; } .tv-text li { position: relative; margin: .25em 0; padding-left: 1.7em; } .tv-text ol li { counter-increment: t; } .tv-text ol li::before { content: counter(t) "."; position: absolute; left: 0; font-weight: 700; } .tv-text .point::before { content: "•"; position: absolute; left: .4em; }
+.tv-steps li { counter-increment: s; position: relative; margin: .25em 0; padding: .5em .8em .5em 2.6em; border-radius: .3em; color: var(--dim); overflow-wrap: anywhere; }
 .tv-steps li::before { content: counter(s); position: absolute; left: .7em; font-weight: 700; } .tv-steps .now { background: var(--ink); color: var(--bg); font-size: 1.35em; font-weight: 600; }
 .tv-photo { display: block; margin: 0 auto; max-width: none; height: calc((100vh - 8rem) * var(--f)); }
 .tv-idle { height: 100%; display: grid; grid-auto-flow: column; grid-template-columns: auto; grid-auto-columns: minmax(0, 1fr); gap: 5rem; align-items: center; } .tv-idle:not(:has(section)) { justify-content: center; text-align: center; }

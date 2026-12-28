@@ -20,7 +20,7 @@ const php = spawn('php', ['-S', 'localhost:8124', '-t', path.join(root, 'public'
     const phone = await browser.newContext({ ...devices['iPhone 13'], defaultBrowserType: undefined, locale: 'de-DE' });
     const p = await phone.newPage();
     p.setDefaultTimeout(5000);
-    const fill = async (o) => { for (const [k, v] of Object.entries(o)) { const l = p.locator(`main [name="${k}"]:visible`).first(); (await l.evaluate((e) => e.tagName)) === 'SELECT' ? await l.selectOption(v) : await l.fill(v); } };
+    const fill = async (o) => { for (const [k, v] of Object.entries(o)) { const l = p.locator(['steps', 'body'].includes(k) ? '.editor textarea' : `main [name="${k}"]:visible`).first(); (await l.evaluate((e) => e.tagName)) === 'SELECT' ? await l.selectOption(v) : await l.fill(v); } };
     const add = async (q, o) => { await p.goto(base + '?p=formular&' + q); await fill(o); await p.tap('.save .primary'); await p.waitForURL((u) => !u.search.includes('formular')); return p.url().split('/').pop().replace('index.php', ''); };
 
     // Einrichtung und Erfassung komplett per Handy

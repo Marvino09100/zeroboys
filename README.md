@@ -12,6 +12,7 @@ Webanwendung für Kfz-Werkstätten mit Windows-Desktopanwendung. Beide arbeiten 
 | Start | Schnellsuche und fällige HU- und Servicetermine |
 | Teilnahme an Terminen | Alle außer dem Ersteller können zu- oder absagen, Farben in Tages-, Wochen- und Monatsansicht, einzelne Benutzer in der Verwaltung ausschließbar |
 | Hersteller und Modelle | Suchfeld mit Auswahlliste (365 Hersteller, über 5000 Modelle), eigene Eingaben möglich, einheitliche Schreibweise |
+| Anleitungen | Editor für Schritte, Unterpunkte, Abschnitte und Warnhinweise bei Service-Reset und Tipps |
 | Statistik | Arbeiten, Termine und Kunden je Jahr mit Vorjahresvergleich, Zu- und Absagen je Person; eigene Zahlen, die beim Löschen erhalten bleiben |
 | Fernseher | Anzeige an der Hebebühne, z. B. mit Raspberry Pi: Arbeitsansicht, Checkliste, Anleitungen Schritt für Schritt, Fotos. Fernbedienung per Handy, Design je Bildschirm, Raspberry Pi neu starten und ausschalten |
 | Verwaltung | Mitarbeiterkonten, Backup, Protokoll (nur Administratoren). Rollen: Mitarbeiter, Manager, Administrator |
@@ -29,6 +30,7 @@ Webanwendung für Kfz-Werkstätten mit Windows-Desktopanwendung. Beide arbeiten 
 - `tests/calendar.js`: Test von Terminkalender und Erinnerungen
 - `tests/roles.js`: Test der Rollen und des Datenbank-Updates
 - `tests/tv.js`: Test von Fernseher, Fernbedienung und Checklisten
+- `tests/steps.js`: Test des Editors für Anleitungen
 - `tests/cars.js`: Test der Hersteller- und Modellliste
 - `tests/stats.js`: Test der Statistik und des Ausschlusses von den Zu- und Absagen
 - `tests/plates.js`: Test der Schreibweise von Kennzeichen

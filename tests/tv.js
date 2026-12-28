@@ -83,6 +83,9 @@ const ok = (n) => console.log('ok  ' + n);
     assert(await m.locator('button:text("Weiter ›")').isDisabled()); await m.click('text=‹ Zurück'); await now('Zündung aus');
     const size = () => tv.locator('.tv-steps').evaluate((e) => parseFloat(getComputedStyle(e).fontSize)); const s0 = await size();
     await m.click('text=Größer'); await tv.waitForFunction((s) => parseFloat(getComputedStyle(document.querySelector('.tv-steps')).fontSize) > s * 1.1, s0);
+    // Gegliederte Anleitung: Unterpunkte bleiben beim Schritt
+    const oldSteps = db("echo val('SELECT steps FROM resets WHERE id = 1');"), put = (t) => db(`q('UPDATE resets SET steps = json_extract(?, \\'$\\') WHERE id = 1', ['${JSON.stringify(t)}']);`);
+    put('Schalttafeleinsatz 17\n-> Anpassung\n## Werte\nFilter: WIV\n-> Zeit ab Inspektion -> 0\n! Zündung an lassen\nFilter: FIX'); await m.goto(base + '?p=reset&id=1'); await m.click('text=Auf Fernseher zeigen'); await show('Filter: FIX'); await m.waitForSelector('text=Schritt 1 von 3'); await m.click('text=Weiter ›'); await tv.waitForSelector('.now:has-text("Zeit ab Inspektion"):has(.care)'); await shot(tv, 'gegliedert'); put(oldSteps);
     // Langer Tipp: Seitenzahl kommt vom Fernseher, letzte Zeile ist erreichbar
     await m.goto(base + '?p=tipp&id=1'); await m.click('text=Auf Fernseher zeigen'); await show('Zeile 60'); await m.waitForSelector('text=/Seite 1 von [2-9]/'); await shot(tv, 'tipp');
     for (let i = 0; i < 12 && !(await m.locator('button:text("Weiter ›")').isDisabled()); i++) { await m.click('text=Weiter ›'); await m.waitForSelector(`text=Seite ${i + 2} von`); }

@@ -341,7 +341,7 @@ function tv_tip(int $id): ?string
     } ?>
     <div class="tv-title"><h1><?= h($t['title']) ?></h1></div>
     <p class="tv-job"><span><?= h($t['category']) ?></span> <?= h(trim("{$t['make']} {$t['model']}") ?: 'Alle Hersteller') ?></p>
-    <p class="tv-text"><?= text($t['body']) ?></p>
+    <div class="tv-text"><?= steps_html($t['body'], false) ?></div>
     <?php return $t['title'];
 }
 
@@ -353,7 +353,7 @@ function tv_reset(int $id): ?string
     <div class="tv-title"><h1><?= h("{$r['make']} {$r['model']}") ?></h1></div>
     <p class="tv-job"><span><?= h($r['kind']) ?></span> <?= h(implode(' · ', array_filter([years($r), $r['tools']]))) ?></p>
     <?php if ($r['notes'] !== ''): ?><p class="tv-note"><?= text($r['notes']) ?></p><?php endif ?>
-    <ol class="tv-steps"><?php foreach (reset_steps($r) as $s): ?><li><?= h($s) ?></li><?php endforeach ?></ol>
+    <div class="tv-steps"><?= steps_html($r['steps'], true) ?></div>
     <?php return "{$r['make']} {$r['model']}: {$r['kind']}";
 }
 
@@ -593,7 +593,7 @@ function screen_action(array $s, string $action): ?string
                 return 'Das lässt sich nicht anzeigen.';
             }
             $r = find_or_404(post('art'), $id);
-            screen_show($s, post('art'), $id, '', post('art') === 'reset' ? max(0, count(reset_steps($r)) - 1) : -1);
+            screen_show($s, post('art'), $id, '', post('art') === 'reset' ? max(0, steps_count($r['steps']) - 1) : -1);
             return null;
         case 'aus':
             screen_show($s);

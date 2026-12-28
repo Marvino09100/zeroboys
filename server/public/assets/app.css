@@ -94,7 +94,10 @@ dt { color: var(--muted); font-size: .85rem; } dd { margin: 0; overflow-wrap: an
 .related { border-top: 1px solid var(--line); margin: 1.1rem 0 0; padding-top: .9rem; display: flex; flex-wrap: wrap; gap: .4rem 1rem; }
 .entry header, .entry footer { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem; }
 .entry p { overflow-wrap: anywhere; } .entry footer .btn { min-height: 36px; padding: .3rem .8rem; font-size: .875rem; }
-.steps { font-size: 1.1rem; padding-left: 1.6rem; } .steps li { padding: .45rem 0 .45rem .4rem; overflow-wrap: anywhere; } .steps li::marker { font-weight: 700; color: var(--accent); }
+.steps { font-size: 1.1rem; } .guide > :first-child { margin-top: 0; } .guide h2 { margin: 1.4rem 0 .4rem; padding-bottom: .25rem; border-bottom: 1px solid var(--line); } .guide p { margin: 0 0 .7rem; }
+.guide ol, .guide ul { margin: 0 0 .8rem; padding-left: 1.9rem; } .guide li { padding: .4rem 0 .4rem .3rem; overflow-wrap: anywhere; } .guide li::marker { font-weight: 700; color: var(--accent); } .guide .point { padding-block: .15rem; }
+.guide .sub { position: relative; margin-top: .25rem; padding-left: 1.2rem; } .guide .sub::before { content: '–'; position: absolute; left: .1rem; color: var(--muted); } .guide .value { padding: .05rem .45rem; border-radius: 5px; background: var(--tint); }
+.guide .care { margin: .4rem 0; padding: .4rem .8rem; border-left: 4px solid #e08a00; border-radius: 0 6px 6px 0; background: var(--warn-bg); color: var(--warn); } .guide li { break-inside: avoid; } .guide h2 { break-after: avoid; }
 .prose { max-width: 70ch; overflow-wrap: anywhere; }
 .note, .flash { padding: .8rem 1rem; border-radius: 6px; background: var(--tint); }
 .note { background: var(--warn-bg); }
@@ -154,6 +157,16 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; } legend { padding: 0
 .options { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; right: 0; max-height: 19rem; overflow-y: auto; overscroll-behavior: contain; background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 10px 28px rgb(23 48 59 / 22%); }
 .option { display: flex; align-items: center; min-height: 44px; padding: .4rem .9rem; cursor: pointer; overflow-wrap: anywhere; } .option:hover, .option.active { background: var(--tint); } .option.active { box-shadow: inset 3px 0 var(--accent); }
 .options p { margin: 0; padding: .6rem .9rem .3rem; color: var(--muted); font-size: .875rem; }
+
+/* Editor für Anleitungen */
+.editor { border: 1px solid #8b9ca3; border-radius: 8px; background: #fff; overflow: hidden; } .editor.bad { border-color: var(--bad); }
+.line { display: grid; grid-template-columns: 2.4rem minmax(0, 1fr) 8.2rem auto; align-items: start; border-bottom: 1px solid var(--line); } .line:focus-within { background: #f2f8f9; }
+.line .nr { padding: .6rem 0 0 .4rem; text-align: center; font-weight: 700; color: var(--accent); } .line textarea { min-height: 44px; padding: .6rem .5rem; border: 0; border-radius: 0; background: none; resize: none; overflow: hidden; line-height: 1.5; } .line textarea:focus-visible { outline: none; box-shadow: inset 0 -2px #e08a00; }
+.line select { border: 0; background: none; color: var(--muted); font-size: .875rem; padding: .3rem; } .line .tools { display: flex; } .line .tools button { width: 38px; min-height: 44px; border: 0; background: none; color: var(--muted); font: inherit; cursor: pointer; border-radius: 6px; } .line .tools button:hover { background: var(--tint); color: var(--ink); }
+.line[data-type=u] { grid-template-columns: 4.4rem minmax(0, 1fr) 8.2rem auto; } .line[data-type=u] .nr { text-align: right; padding-right: .5rem; color: var(--muted); } .line[data-type=h] { background: var(--tint); } .line[data-type=h] textarea { font-weight: 700; } .line[data-type=w] { background: var(--warn-bg); } .line[data-type=w] .nr { color: var(--warn); }
+.adders { display: flex; flex-wrap: wrap; gap: .5rem; padding: .6rem; background: var(--bg); }
+@media (max-width: 760px) { .line, .line[data-type=u] { grid-template-columns: 2.2rem minmax(0, 1fr) auto; } .line[data-type=u] { padding-left: 1.4rem; } .line textarea { grid-column: 2 / -1; } .line select { grid-column: 1 / 3; margin-left: .3rem; } .line .tools { grid-column: 3; } .line .tools button { width: 38px; }
+  .line:not(.on) :is(select, .tools) { display: none; } .adders .btn { flex: 1 1 40%; padding-inline: .4rem; white-space: nowrap; } } /* am Handy nur in der angetippten Zeile */
 
 [hidden] { display: none !important; }
 .btn:disabled { opacity: .55; cursor: default; }

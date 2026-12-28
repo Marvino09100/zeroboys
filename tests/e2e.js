@@ -28,7 +28,7 @@ const PW = 'Schraube-Lampe-77';
     p.on('console', (m) => { if (m.type() === 'error' && !/status of (4\d\d)/.test(m.text())) problems.push(m.text()); });
     const ok = (name) => console.log('ok  ' + name);
     const shot = async (n) => { if (shots) await p.screenshot({ path: path.join(shots, n + '.png'), fullPage: true }); };
-    const fill = async (o) => { for (const [k, v] of Object.entries(o)) { const l = p.locator(`main form:visible [name="${k}"]`).first(); (await l.evaluate((e) => e.tagName)) === 'SELECT' ? await l.selectOption(v) : await l.fill(v); } };
+    const fill = async (o) => { for (const [k, v] of Object.entries(o)) { const l = p.locator(['steps', 'body'].includes(k) ? '.editor textarea' : `main form:visible [name="${k}"]`).first(); (await l.evaluate((e) => e.tagName)) === 'SELECT' ? await l.selectOption(v) : await l.fill(v); } };
     const save = () => p.click('button:text-is("Speichern"):visible');
     const body = () => p.locator('main').innerText();
 

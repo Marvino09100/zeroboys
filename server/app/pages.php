@@ -278,17 +278,10 @@ function page_tipp(): void
         <div class="head"><h1><?= h($t['title']) ?></h1><button class="btn" type="button" data-print>Drucken</button><?php cast_button('tipp', (int) $t['id']); actions('tipp', $t) ?></div>
         <article class="card">
             <p><span class="tag"><?= h($t['category']) ?></span> <?= h(trim("{$t['make']} {$t['model']}") ?: 'Alle Hersteller') ?></p>
-            <p class="prose"><?= text($t['body']) ?></p>
+            <div class="prose guide"><?= steps_html($t['body'], false) ?></div>
         </article>
         <?= meta_line($t);
     }, 'tipps');
-}
-
-/** Ein Schritt pro Zeile, selbst getippte Nummern entfallen. */
-function reset_steps(array $r): array
-{
-    $lines = array_filter(explode("\n", $r['steps']), fn ($s) => trim($s) !== '');
-    return array_values(array_map(fn ($s) => trim(preg_replace('/^\s*\d{1,2}[.)]\s+/', '', $s)), $lines));
 }
 
 function page_reset(): void
@@ -300,9 +293,7 @@ function page_reset(): void
         <div class="head"><h1><?= h($title) ?></h1><button class="btn" type="button" data-print>Drucken</button><?php cast_button('reset', (int) $r['id']); actions('reset', $r) ?></div>
         <article class="card">
             <?php details(['Reset' => h($r['kind']), 'Baujahr' => h(years($r)), 'Werkzeug / Gerät' => h($r['tools'])]) ?>
-            <ol class="steps">
-                <?php foreach (reset_steps($r) as $s): ?><li><?= h($s) ?></li><?php endforeach ?>
-            </ol>
+            <div class="steps guide"><?= steps_html($r['steps'], true) ?></div>
             <?php if ($r['notes'] !== ''): ?><p class="note"><b>Hinweis:</b> <?= text($r['notes']) ?></p><?php endif ?>
         </article>
         <?= meta_line($r);
@@ -318,9 +309,13 @@ function field(string $name, array $f, string $value, ?string $error): void
     $attr = 'id="f-' . $name . '" name="' . $name . '"' . (!empty($o['required']) ? ' required' : '')
         . ($error ? ' aria-invalid="true" aria-describedby="e-' . $name . '"' : '')
         . (isset($o['ph']) ? ' placeholder="' . h($o['ph']) . '"' : '');
-    echo '<div class="field' . ($type === 'textarea' || !empty($o['wide']) ? ' wide' : '') . '"><label for="f-' . $name . '">' . h($label) . (!empty($o['required']) ? ' <span class="req" aria-hidden="true">*</span>' : '') . '</label>';
+    echo '<div class="field' . (in_array($type, ['textarea', 'steps'], true) || !empty($o['wide']) ? ' wide' : '') . '"><label for="f-' . $name . '">' . h($label) . (!empty($o['required']) ? ' <span class="req" aria-hidden="true">*</span>' : '') . '</label>';
     if ($type === 'textarea') {
         echo "<textarea $attr maxlength=\"$max\" rows=\"" . ($o['rows'] ?? 4) . '">' . "\n" . h($value) . '</textarea>';
+    } elseif ($type === 'steps') {
+        // Ohne JavaScript bleibt das Textfeld, sonst baut app.js daraus den Editor
+        echo "<textarea $attr maxlength=\"$max\" rows=\"12\" data-steps=\"{$o['mode']}\">\n" . h($value) . '</textarea>'
+            . '<p class="hint">Eine Zeile je ' . ($o['mode'] === 'reset' ? 'Schritt, die Nummern kommen von selbst' : 'Punkt, „1.“ davor macht einen Schritt') . '. „-“ davor macht einen Unterpunkt, „##“ einen Abschnitt, „!“ einen Warnhinweis.</p>';
     } elseif ($type === 'checks') {
         $on = contact_ways($value);
         echo '<div class="choices" role="group" aria-label="' . h($label) . '">';

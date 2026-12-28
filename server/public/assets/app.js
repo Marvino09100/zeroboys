@@ -43,6 +43,125 @@ document.addEventListener('submit', (e) => {
 window.addEventListener('pageshow', () => document.querySelectorAll('form[data-sent]').forEach((f) => delete f.dataset.sent));
 
 document.querySelectorAll('[data-print]').forEach((b) => b.addEventListener('click', () => window.print()));
+// Editor für Anleitungen. Gespeichert wird einfacher Text, die Regeln stehen in steps.php (steps_parse).
+const lineType = (text) => {
+  const m = [['h', /^#{1,3}\s+(.+)$/], ['u', /^(?:(?:->|=>|→|•)\s*|[-–*]\s+)(.+)$/], ['w', /^!\s+(.+)$/], ['s', /^\d{1,2}[.)]\s+(.+)$/]].map(([t, r]) => [t, text.match(r)]).find(([, x]) => x);
+  return m ? [m[0], m[1][1]] : null;
+};
+const stepParse = (text, reset) => {
+  const out = [];
+  let gap = true, step = false;
+  for (const raw of text.replace(/\r/g, '').split('\n')) {
+    const line = raw.trim();
+    if (!line) { gap = true; continue; }
+    let [type, rest] = lineType(line) || [reset ? 's' : 't', line];
+    if (type === 'u' && reset && !step) type = 's';
+    step = type === 's' || (step && type !== 'h');
+    if (type === 't' && !gap && out.at(-1)?.[0] === 't') out.at(-1)[1] += `\n${rest}`; else out.push([type, rest]);
+    gap = false;
+  }
+  return out;
+};
+document.querySelectorAll('[data-steps]').forEach((field) => {
+  const reset = field.dataset.steps === 'reset', plain = reset ? 's' : 't';
+  const names = { ...(reset ? {} : { t: 'Text' }), s: 'Schritt', u: 'Unterpunkt', h: 'Abschnitt', w: 'Achtung' };
+  const hints = { t: 'Text', s: reset ? 'z. B. Zündung einschalten' : 'Was ist zu tun?', u: 'z. B. Zeit ab Inspektion → 0', h: 'Überschrift, z. B. Filter: WIV', w: 'Worauf ist zu achten?' };
+  const make = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+  const box = make('div', { className: `editor${field.hasAttribute('aria-invalid') ? ' bad' : ''}` }), lines = make('div', {}), adders = make('div', { className: 'adders' });
+  const all = () => [...lines.children], input = (l) => l.querySelector('textarea'), type = (l) => l.dataset.type;
+  const grow = (t) => { t.style.height = 'auto'; t.style.height = `${t.scrollHeight}px`; };
+  const update = (changed = true) => {
+    let nr = 0, before = '';
+    const text = all().map((l) => {
+      const k = type(l), t = input(l);
+      l.querySelector('.nr').textContent = { s: `${k === 's' ? ++nr : nr}.`, u: '–', h: '#', w: '!', t: '' }[k];
+      l.querySelector('select').value = k;
+      t.placeholder = hints[k]; t.setAttribute('aria-label', k === 's' ? `Schritt ${nr}` : names[k]);
+      let v = t.value.trim();
+      if (!v) return null;
+      if (k !== 't') v = v.replace(/\s*(?:(?<![<-])->|(?<!<)=>|→)\s*/g, ' → ').trim();
+      const gap = before && (k === 'h' || (k === 't' && before === 't')) ? '\n' : '';
+      before = k;
+      return gap + { h: '## ', u: '- ', w: '! ', s: reset ? '' : `${nr}. `, t: '' }[k] + v;
+    }).filter((x) => x !== null).join('\n');
+    if (changed && field.value !== text) { field.value = text; field.dispatchEvent(new Event('input', { bubbles: true })); }
+  };
+  const focus = (l, at) => { const t = input(l); t.focus(); t.setSelectionRange(at ?? t.value.length, at ?? t.value.length); };
+  const setType = (l, k) => { l.dataset.type = k; };
+  const add = (k, text, after) => {
+    const t = make('textarea', { rows: 1, value: text });
+    const select = make('select', {}, ...Object.entries(names).map(([value, textContent]) => make('option', { value, textContent })));
+    select.setAttribute('aria-label', 'Art der Zeile');
+    const tool = (sign, label, run) => { const b = make('button', { type: 'button', textContent: sign, title: label }); b.setAttribute('aria-label', label); b.addEventListener('click', run); return b; };
+    const l = make('div', { className: 'line' }, make('span', { className: 'nr' }), t, select, make('div', { className: 'tools' },
+      tool('→', 'Pfeil für einen Wert einfügen', () => { t.focus(); t.setRangeText(' → ', t.selectionStart, t.selectionEnd, 'end'); grow(t); update(); }),
+      tool('↑', 'Nach oben', () => move(l, -1)), tool('↓', 'Nach unten', () => move(l, 1)),
+      tool('×', 'Zeile löschen', () => { const next = l.nextElementSibling || l.previousElementSibling; if (next) { l.remove(); focus(next); } else { t.value = ''; grow(t); t.focus(); } update(); })));
+    l.querySelector('.nr').setAttribute('aria-hidden', 'true');
+    l.addEventListener('focusin', () => all().forEach((x) => x.classList.toggle('on', x === l)));
+    setType(l, k);
+    if (after) after.after(l); else lines.append(l);
+    select.addEventListener('change', () => { setType(l, select.value); update(); t.focus(); });
+    t.addEventListener('input', (e) => typed(l, t, e));
+    t.addEventListener('keydown', (e) => {
+      if (e.key !== 'Backspace' || t.selectionStart || t.selectionEnd) return;
+      if (type(l) !== plain) { e.preventDefault(); setType(l, type(l) === 'u' ? 's' : plain); update(); } else if (!t.value && l.previousElementSibling) { e.preventDefault(); const p = l.previousElementSibling; l.remove(); focus(p); update(); }
+    });
+    grow(t);
+    return l;
+  };
+  // Enter beginnt eine neue Zeile, eingefügter Text wird in Zeilen zerlegt, „->“ am Anfang macht einen Unterpunkt.
+  const typed = (l, t, e) => {
+    const k = type(l), parts = t.value.split('\n'), enter = /^insert(LineBreak|Paragraph)$/.test(e.inputType) || (e.inputType === 'insertText' && (e.data === null || e.data === '\n'));
+    if (parts.length > 1 && (k !== 't' || /^insertFrom/.test(e.inputType))) {
+      if (!enter) {
+        const list = stepParse((k === plain ? '' : { h: '## ', u: '- ', w: '! ', s: '1. ' }[k]) + t.value, reset);
+        if (list.length) {
+          // Ein Unterpunkt bleibt auch als erste eingefügte Zeile einer
+          setType(l, k === 'u' && list[0][0] === 's' ? 'u' : list[0][0]); t.value = list[0][1]; let last = l;
+          for (const [type2, text] of list.slice(1)) last = add(type2, text, last);
+          focus(last);
+        } else t.value = '';
+      } else if (!t.value.trim()) {
+        t.value = ''; if (k !== plain) setType(l, k === 'u' ? 's' : plain); // Enter in leerer Zeile beendet die Unterpunkte
+      } else {
+        t.value = parts[0]; focus(add(k === 'u' || k === 's' ? k : plain, parts.slice(1).join(' '), l), 0);
+      }
+    } else {
+      const m = t.value.match(/^(->|=>|→|•|[-–*]|#{1,3}|!)\s(.*)$/s);
+      if (m) { setType(l, { '#': 'h', '!': 'w' }[m[1][0]] || 'u'); t.value = m[2]; t.setSelectionRange(0, 0); }
+    }
+    grow(t); update();
+  };
+  // Ein Schritt nimmt seine Unterpunkte und Hinweise mit
+  const block = (l) => { const b = [l]; if (type(l) === 's') while (b.at(-1).nextElementSibling && 'uw'.includes(type(b.at(-1).nextElementSibling))) b.push(b.at(-1).nextElementSibling); return b; };
+  const move = (l, way) => {
+    const b = block(l);
+    if (way > 0) { const next = b.at(-1).nextElementSibling; if (next) (type(l) === 's' ? block(next) : [next]).at(-1).after(...b); } else {
+      let p = l.previousElementSibling;
+      while (type(l) === 's' && p && 'uw'.includes(type(p)) && p.previousElementSibling) p = p.previousElementSibling;
+      p?.before(...b);
+    }
+    input(l).focus(); update();
+  };
+  for (const [k, name] of Object.entries(names)) {
+    const b = make('button', { type: 'button', className: 'btn', textContent: `+ ${name}` });
+    b.addEventListener('click', () => { const last = lines.lastElementChild; if (last && !input(last).value) { setType(last, k); focus(last); } else focus(add(k, '')); update(); });
+    adders.append(b);
+  }
+  for (const [k, text] of stepParse(field.value, reset)) add(k, text);
+  if (!lines.children.length) add(plain, '');
+  const label = document.querySelector(`label[for="${field.id}"]`), hint = field.parentElement.querySelector('.hint');
+  label.id = `${field.id}-name`; label.addEventListener('click', () => input(lines.firstElementChild).focus());
+  box.setAttribute('role', 'group'); box.setAttribute('aria-labelledby', label.id);
+  box.append(lines, adders); field.before(box); field.hidden = true;
+  if (hint) hint.textContent = 'Enter beginnt eine neue Zeile. „->“ am Zeilenanfang macht einen Unterpunkt, in der Zeile einen Pfeil, z. B. „Zeit ab Inspektion -> 0“. Fertige Texte können Sie einfach einfügen.';
+  if (field.hasAttribute('aria-invalid')) { field.removeAttribute('aria-invalid'); input(lines.firstElementChild).setAttribute('aria-invalid', 'true'); }
+  update(false); all().forEach((l) => grow(input(l)));
+  let width = innerWidth;
+  addEventListener('resize', () => { if (width !== innerWidth) { width = innerWidth; all().forEach((l) => grow(input(l))); } });
+});
+
 document.querySelector('[aria-invalid]')?.focus();
 
 // Suchfeld nur am PC vorwählen. Am Handy würde sonst sofort die Tastatur aufgehen.
