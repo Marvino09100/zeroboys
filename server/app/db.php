@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/cars.php';
+
 /** Verzeichnis mit Datenbank, Sitzungen und Backups. Liegt nie im Web-Verzeichnis. */
 function data_dir(): string
 {
@@ -20,7 +22,8 @@ function data_dir(): string
 /** Vereinheitlicht Text für die Suche: klein geschrieben, ü = ue, ß = ss. */
 function fold(?string $s): string
 {
-    return strtr(mb_strtolower((string) $s, 'UTF-8'), ['ä' => 'ae', 'ö' => 'oe', 'ü' => 'ue', 'ß' => 'ss']);
+    return strtr(mb_strtolower((string) $s, 'UTF-8'), ['ä' => 'ae', 'ö' => 'oe', 'ü' => 'ue', 'ß' => 'ss',
+        'á' => 'a', 'à' => 'a', 'â' => 'a', 'é' => 'e', 'è' => 'e', 'ê' => 'e', 'ë' => 'e', 'í' => 'i', 'ï' => 'i', 'ó' => 'o', 'ô' => 'o', 'ò' => 'o', 'ú' => 'u', 'ç' => 'c', 'š' => 's']);
 }
 
 /** Nur Buchstaben und Ziffern: "B-AB 123" und "bab123" sind damit gleich. */
@@ -47,11 +50,15 @@ function db(): PDO
         $p->createFunction('fold', 'fold', 1);
         $p->createFunction('compact', 'compact_text', 1);
         $p->createFunction('plate_format', 'plate_format', 1);
+        $p->createFunction('car_make', 'car_make', 1);
+        $p->createFunction('car_model', 'car_model', 2);
     } else {
         $p = new PDO($dsn, null, null, $opt);
         $p->sqliteCreateFunction('fold', 'fold', 1);
         $p->sqliteCreateFunction('compact', 'compact_text', 1);
         $p->sqliteCreateFunction('plate_format', 'plate_format', 1);
+        $p->sqliteCreateFunction('car_make', 'car_make', 1);
+        $p->sqliteCreateFunction('car_model', 'car_model', 2);
     }
     $p->exec('PRAGMA journal_mode = WAL');
     $p->exec('PRAGMA foreign_keys = ON');
@@ -205,6 +212,57 @@ function migrate(PDO $p): void
         ALTER TABLE users ADD COLUMN attends INTEGER NOT NULL DEFAULT 1;
         INSERT OR IGNORE INTO settings (key, value) VALUES ('attendance_since', date('now', 'localtime'));
         ",
+        // Hersteller und Modelle wie in der Liste schreiben
+        12 => implode('', array_map(fn ($t) => "UPDATE $t SET make = car_make(make), model = car_model(make, model), version = version + 1
+            WHERE make <> car_make(make) OR model <> car_model(make, model);", ['vehicles', 'tips', 'resets'])),
+        // Eigene Zahlen für die Statistik, ohne Namen und Kennzeichen. Auslöser halten sie aktuell, Löschen von Kunden,
+        // Fahrzeugen und alten Terminen ändert sie nicht. Als Korrektur zählt: eine Arbeit einzeln löschen, Kunden oder
+        // Termine am Tag der Anlage löschen, geplante Termine vor ihrem Tag löschen.
+        13 => "
+        CREATE TABLE stat_work (id INTEGER PRIMARY KEY, date TEXT NOT NULL, kind TEXT NOT NULL, car INTEGER NOT NULL, make TEXT NOT NULL);
+        CREATE INDEX stat_work_date ON stat_work(date);
+        CREATE INDEX stat_work_car ON stat_work(car);
+        CREATE TABLE stat_dates (id INTEGER PRIMARY KEY, date TEXT NOT NULL, status TEXT NOT NULL, slot TEXT NOT NULL, creator INTEGER);
+        CREATE INDEX stat_dates_date ON stat_dates(date);
+        CREATE TABLE stat_customers (id INTEGER PRIMARY KEY, date TEXT NOT NULL);
+        CREATE TABLE stat_answers (appointment_id INTEGER NOT NULL, user_id INTEGER NOT NULL, answer INTEGER NOT NULL, slot TEXT NOT NULL,
+            PRIMARY KEY (appointment_id, user_id)) WITHOUT ROWID;
+        INSERT INTO stat_work SELECT h.id, h.date, h.kind, v.id, v.make FROM history h JOIN vehicles v ON v.id = h.vehicle_id;
+        INSERT INTO stat_dates SELECT id, date, status, date || ' ' || start || ' ' || until, created_by FROM appointments;
+        INSERT INTO stat_customers SELECT id, substr(created_at, 1, 10) FROM customers;
+        INSERT INTO stat_answers SELECT appointment_id, user_id, answer, slot FROM attendance;
+        CREATE TRIGGER stat_work_new AFTER INSERT ON history BEGIN
+            DELETE FROM stat_work WHERE id = NEW.id;
+            INSERT INTO stat_work SELECT NEW.id, NEW.date, NEW.kind, v.id, v.make FROM vehicles v WHERE v.id = NEW.vehicle_id; END;
+        CREATE TRIGGER stat_work_edit AFTER UPDATE ON history BEGIN
+            DELETE FROM stat_work WHERE id = NEW.id;
+            INSERT INTO stat_work SELECT NEW.id, NEW.date, NEW.kind, v.id, v.make FROM vehicles v WHERE v.id = NEW.vehicle_id; END;
+        CREATE TRIGGER stat_work_make AFTER UPDATE OF make ON vehicles BEGIN UPDATE stat_work SET make = NEW.make WHERE car = NEW.id; END;
+        CREATE TRIGGER stat_work_del AFTER DELETE ON history WHEN EXISTS (SELECT 1 FROM vehicles WHERE id = OLD.vehicle_id) BEGIN
+            DELETE FROM stat_work WHERE id = OLD.id; END;
+        CREATE TRIGGER stat_dates_new AFTER INSERT ON appointments BEGIN
+            DELETE FROM stat_dates WHERE id = NEW.id;
+            INSERT INTO stat_dates VALUES (NEW.id, NEW.date, NEW.status, NEW.date || ' ' || NEW.start || ' ' || NEW.until, NEW.created_by); END;
+        CREATE TRIGGER stat_dates_edit AFTER UPDATE ON appointments BEGIN
+            DELETE FROM stat_dates WHERE id = NEW.id;
+            INSERT INTO stat_dates VALUES (NEW.id, NEW.date, NEW.status, NEW.date || ' ' || NEW.start || ' ' || NEW.until, NEW.created_by); END;
+        CREATE TRIGGER stat_dates_del AFTER DELETE ON appointments
+            WHEN substr(OLD.created_at, 1, 10) = date('now', 'localtime') OR (OLD.date > date('now', 'localtime') AND OLD.status = 'Geplant') BEGIN
+            DELETE FROM stat_dates WHERE id = OLD.id; DELETE FROM stat_answers WHERE appointment_id = OLD.id; END;
+        CREATE TRIGGER stat_customers_new AFTER INSERT ON customers BEGIN
+            DELETE FROM stat_customers WHERE id = NEW.id;
+            INSERT INTO stat_customers VALUES (NEW.id, substr(NEW.created_at, 1, 10)); END;
+        CREATE TRIGGER stat_customers_del AFTER DELETE ON customers WHEN substr(OLD.created_at, 1, 10) = date('now', 'localtime') BEGIN
+            DELETE FROM stat_customers WHERE id = OLD.id; END;
+        CREATE TRIGGER stat_answers_new AFTER INSERT ON attendance BEGIN
+            DELETE FROM stat_answers WHERE appointment_id = NEW.appointment_id AND user_id = NEW.user_id;
+            INSERT INTO stat_answers VALUES (NEW.appointment_id, NEW.user_id, NEW.answer, NEW.slot); END;
+        CREATE TRIGGER stat_answers_edit AFTER UPDATE ON attendance BEGIN
+            DELETE FROM stat_answers WHERE appointment_id = NEW.appointment_id AND user_id = NEW.user_id;
+            INSERT INTO stat_answers VALUES (NEW.appointment_id, NEW.user_id, NEW.answer, NEW.slot); END;
+        CREATE TRIGGER stat_answers_del AFTER DELETE ON attendance WHEN EXISTS (SELECT 1 FROM appointments WHERE id = OLD.appointment_id) BEGIN
+            DELETE FROM stat_answers WHERE appointment_id = OLD.appointment_id AND user_id = OLD.user_id; END;
+        ",
     ];
     if ((int) $p->query('PRAGMA user_version')->fetchColumn() >= max(array_keys($steps))) {
         return;
@@ -312,6 +370,10 @@ function cleanup(): void
         [date('Y-m-d H:i:s', strtotime('-12 months')), date('Y-m-d H:i:s', strtotime('-3 years'))]);
     // Termine von Personen, die nie als Kunde erfasst wurden
     q('DELETE FROM appointments WHERE customer_id IS NULL AND date < ?', [date('Y-m-d', strtotime('-12 months'))]);
+    // Antworten je Person nach drei Jahren aus der Statistik nehmen
+    $old = date('Y-m-d', strtotime('-3 years'));
+    q('DELETE FROM stat_answers WHERE appointment_id IN (SELECT id FROM stat_dates WHERE date < ?)', [$old]);
+    q('UPDATE stat_dates SET creator = NULL WHERE date < ? AND creator IS NOT NULL', [$old]);
     // Fotos für den Fernseher, falls eines wegen eines Abbruchs liegen blieb
     foreach (glob(data_dir() . '/tvfotos/*.jpg') ?: [] as $f) {
         if (filemtime($f) < time() - 86400) {

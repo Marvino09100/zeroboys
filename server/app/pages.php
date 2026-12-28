@@ -343,7 +343,9 @@ function field(string $name, array $f, string $value, ?string $error): void
     } else {
         $html = match ($type) {
             'number' => 'type="text" inputmode="numeric"',
-            'make' => 'type="text" list="hersteller" autocomplete="off"',
+            'make' => 'type="text" autocomplete="off" spellcheck="false" data-cars="' . h(asset('cars.json')) . '" data-top="' . h(json_encode(
+                array_column(rows('SELECT make FROM vehicles GROUP BY make ORDER BY COUNT(*) DESC, make LIMIT 8'), 'make'), JSON_UNESCAPED_UNICODE)) . '"',
+            'model' => 'type="text" autocomplete="off" spellcheck="false"',
             'plate' => 'type="text" autocomplete="off" spellcheck="false" data-plate',
             'vin' => 'type="text" autocomplete="off" spellcheck="false"',
             default => 'type="' . $type . '" autocomplete="off"',
@@ -438,7 +440,6 @@ function page_formular(): void
             foreach ($e['fields'] as $name => $f) {
                 field($name, $f, $data[$name], $err[$name] ?? null);
             } ?>
-            <datalist id="hersteller"><?php foreach (MAKES as $m): ?><option value="<?= h($m) ?>"></option><?php endforeach ?></datalist>
             <div class="buttons wide save"><button class="btn primary">Speichern</button><a class="btn" href="<?= h($back) ?>" data-discard>Abbrechen</a></div>
         </form>
     <?php }, ['tipp' => 'tipps', 'reset' => 'resets', 'termin' => 'termine'][$typ] ?? 'kunden');

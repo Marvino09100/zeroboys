@@ -35,6 +35,8 @@ Vorher in der *Verwaltung* ein Backup herunterladen. Dann die Ordner `app`, `bin
 
 **Von Version 1.5.0 oder älter:** Vorhandene Kennzeichen werden beim Update einheitlich geschrieben, z. B. „HGW M 201“. Ohne Trennung erfasste wie „HGWM201“ sind nicht eindeutig (HGW M oder HG WM) und bleiben unverändert. Das Formular fragt beim nächsten Bearbeiten nach.
 
+**Von Version 1.11.0:** Nur den Server aktualisieren. Beim ersten Aufruf gleicht das System die Schreibweise vorhandener Hersteller und Modelle an die Liste an und legt eigene Zahlen für die Statistik an. Vorher unbedingt ein Backup machen und `app` und `public` vollständig hochladen. *Verzeichnis* und *Löschkonzept* neu herunterladen.
+
 **Von Version 1.10.0:** Nur den Server aktualisieren. *Verzeichnis* und *Datenschutzhinweise für Mitarbeiter* neu herunterladen, dort steht jetzt die Auswertung der Zu- und Absagen.
 
 **Von Version 1.9.0:** Nur den Server aktualisieren. Am Raspberry Pi und in der Windows-App ist nichts zu tun. Das *Verzeichnis* erwähnt jetzt die Zu- und Absagen zu Terminen.

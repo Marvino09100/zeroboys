@@ -108,8 +108,13 @@ function search_where(string $expr, string $query): array
     $sql = [];
     $par = [];
     foreach (array_slice(preg_split('/\s+/u', $query, -1, PREG_SPLIT_NO_EMPTY), 0, 8) as $word) {
-        $sql[] = "fold($expr) LIKE ? ESCAPE '\\'";
-        $par[] = like(fold($word));
+        $or = [fold($word)];
+        $make = car_makes()[car_key($word)] ?? ''; // „vw“ findet auch Volkswagen
+        if ($make !== '' && !str_contains(fold($make), $or[0])) {
+            $or[] = fold($make);
+        }
+        $sql[] = '(' . implode(' OR ', array_fill(0, count($or), "fold($expr) LIKE ? ESCAPE '\\'")) . ')';
+        array_push($par, ...array_map('like', $or));
     }
     return [$sql ? implode(' AND ', $sql) : '1', $par];
 }

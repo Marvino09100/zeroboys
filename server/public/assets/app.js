@@ -69,6 +69,84 @@ document.querySelectorAll('[data-plate]').forEach((i) => i.addEventListener('cha
   i.value = m ? `${m[1]} ${m[2]} ${m[3]}${m[4]}` : v;
 }));
 
+// Hersteller und Modell: Suchfeld mit Auswahlliste. Eigene Eingaben bleiben erlaubt. carKey entspricht car_key in cars.php.
+const carKey = (s) => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').normalize('NFD').replace(/\+/g, 'plus').replace(/[^a-z0-9]/g, '');
+const combo = (input, groups, empty) => {
+  const box = document.createElement('div'), list = document.createElement('div'), button = document.createElement('button');
+  box.className = 'combo'; list.className = 'options'; list.id = `${input.id}-liste`; list.hidden = true; list.setAttribute('role', 'listbox');
+  list.setAttribute('aria-label', 'Vorschläge'); button.type = 'button'; button.tabIndex = -1; button.setAttribute('aria-label', 'Liste öffnen');
+  input.replaceWith(box); box.append(input, button, list);
+  for (const [k, v] of Object.entries({ role: 'combobox', 'aria-autocomplete': 'list', 'aria-controls': list.id, 'aria-expanded': 'false' })) input.setAttribute(k, v);
+  let active = null, turn = 0; // turn: eine überholte Öffnung nicht mehr anzeigen
+  const mark = (o) => {
+    active?.classList.remove('active'); active?.setAttribute('aria-selected', 'false');
+    active = o; input.removeAttribute('aria-activedescendant');
+    if (o) { o.classList.add('active'); o.setAttribute('aria-selected', 'true'); input.setAttribute('aria-activedescendant', o.id); o.scrollIntoView({ block: 'nearest' }); }
+  };
+  const close = () => { turn++; mark(null); list.hidden = true; input.setAttribute('aria-expanded', 'false'); };
+  const choose = (o) => { input.value = o.textContent; input.dispatchEvent(new Event('input', { bubbles: true })); close(); input.dispatchEvent(new Event('change', { bubbles: true })); };
+  const open = async (all) => {
+    const mine = ++turn;
+    const found = await groups(), words = all ? [] : input.value.split(/\s+/).map(carKey).filter(Boolean);
+    if (mine !== turn || document.activeElement !== input) return;
+    const nodes = [], note = (t) => { const p = document.createElement('p'); p.textContent = t; nodes.push(p); };
+    const option = (text) => {
+      const o = document.createElement('div');
+      o.className = 'option'; o.id = `${list.id}-${nodes.length}`; o.textContent = text; o.setAttribute('role', 'option'); o.setAttribute('aria-selected', 'false'); nodes.push(o);
+    };
+    if (words.length) {
+      const search = (words, whole = words.join('')) => found.items.map((x) => {
+        const keys = [x.name, ...x.also].map(carKey), rank = keys.includes(whole) ? 0 : keys.some((k) => k.startsWith(whole)) ? 1 : 2;
+        return { x, rank, ok: words.every((w) => keys.some((k) => k.includes(w))) || keys.some((k) => k.includes(whole)) };
+      }).filter((h) => h.ok).sort((a, b) => a.rank - b.rank);
+      let hits = search(words);
+      const nr = words.length > 1 && /^[1-9]$/.test(words.at(-1)) && ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix'][words.at(-1) - 1];
+      if (!hits.length && nr) hits = search([...words.slice(0, -1), nr]); // golf 7 findet Golf VII
+      hits.forEach((h) => option(h.x.name));
+      if (!hits.length) note(found.items.length ? `„${input.value.trim()}“ steht nicht in der Liste und wird so übernommen.` : empty());
+    } else {
+      if (found.top.length) { note('Häufig bei Ihnen'); found.top.forEach(option); note('Alle'); }
+      found.items.forEach((x) => option(x.name));
+      if (!found.items.length) note(empty());
+    }
+    mark(null); list.replaceChildren(...nodes); list.hidden = false; list.scrollTop = 0; input.setAttribute('aria-expanded', 'true');
+    if (all && input.value) mark([...list.querySelectorAll('.option')].find((o) => o.textContent === input.value) || null);
+  };
+  input.addEventListener('input', () => open(false));
+  input.addEventListener('click', () => { if (list.hidden) open(true); });
+  input.addEventListener('blur', close);
+  button.addEventListener('mousedown', (e) => e.preventDefault());
+  button.addEventListener('click', () => { if (list.hidden) { input.focus(); open(true); } else close(); });
+  list.addEventListener('mousedown', (e) => e.preventDefault()); // Fokus im Feld behalten
+  list.addEventListener('click', (e) => { const o = e.target.closest('.option'); if (o) choose(o); });
+  input.addEventListener('keydown', async (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (list.hidden) await open(!input.value);
+      const o = [...list.querySelectorAll('.option')], i = o.indexOf(active);
+      if (o.length) mark(o[e.key === 'ArrowDown' ? (i + 1) % o.length : (i < 1 ? o.length : i) - 1]);
+    } else if (e.key === 'Enter' && !list.hidden) { e.preventDefault(); if (active) choose(active); else close(); } else if (e.key === 'Escape' && !list.hidden) { e.preventDefault(); close(); }
+  });
+};
+const makeInput = document.querySelector('[data-cars]'), modelInput = document.querySelector('#f-model');
+if (makeInput && modelInput) {
+  let load;
+  const cars = () => load ??= fetch(makeInput.dataset.cars).then((r) => r.json()).catch(() => { load = null; return {}; });
+  const makeOf = (all, text) => { const k = carKey(text); return Object.keys(all).find((n) => [n, ...all[n].a].some((x) => carKey(x) === k)); };
+  const top = JSON.parse(makeInput.dataset.top);
+  combo(makeInput, async () => { const all = await cars(); return { items: Object.keys(all).map((name) => ({ name, also: all[name].a })), top }; }, () => 'Die Liste ist gerade nicht erreichbar. Tippen Sie den Hersteller ein.');
+  combo(modelInput, async () => { const all = await cars(); return { items: (all[makeOf(all, makeInput.value)]?.m || []).map((name) => ({ name, also: [] })), top: [] }; },
+    () => (makeInput.value.trim() ? 'Für diesen Hersteller gibt es keine Modell-Liste. Tippen Sie das Modell ein.' : 'Wählen Sie zuerst den Hersteller.'));
+  // Schreibweise angleichen und ein Modell leeren, das nur zum vorher gewählten Hersteller gehört
+  let before = makeInput.value;
+  makeInput.addEventListener('change', async () => {
+    const all = await cars(), name = makeOf(all, makeInput.value), old = makeOf(all, before);
+    if (name) makeInput.value = name;
+    if (old && old !== name && all[old].m.includes(modelInput.value) && !all[name]?.m.includes(modelInput.value)) modelInput.value = '';
+    before = makeInput.value;
+  });
+}
+
 // Text der Erinnerung kopieren
 document.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', () => {
   document.querySelector(b.dataset.copy).select();

@@ -11,7 +11,8 @@ Webanwendung für Kfz-Werkstätten mit Windows-Desktopanwendung. Beide arbeiten 
 | Tipps & Tricks | Werkstattwissen nach Bereich und Hersteller |
 | Start | Schnellsuche und fällige HU- und Servicetermine |
 | Teilnahme an Terminen | Alle außer dem Ersteller können zu- oder absagen, Farben in Tages-, Wochen- und Monatsansicht, einzelne Benutzer in der Verwaltung ausschließbar |
-| Statistik | Arbeiten, Termine und Kunden je Jahr mit Vorjahresvergleich, Zu- und Absagen je Person |
+| Hersteller und Modelle | Suchfeld mit Auswahlliste (365 Hersteller, über 5000 Modelle), eigene Eingaben möglich, einheitliche Schreibweise |
+| Statistik | Arbeiten, Termine und Kunden je Jahr mit Vorjahresvergleich, Zu- und Absagen je Person; eigene Zahlen, die beim Löschen erhalten bleiben |
 | Fernseher | Anzeige an der Hebebühne, z. B. mit Raspberry Pi: Arbeitsansicht, Checkliste, Anleitungen Schritt für Schritt, Fotos. Fernbedienung per Handy, Design je Bildschirm, Raspberry Pi neu starten und ausschalten |
 | Verwaltung | Mitarbeiterkonten, Backup, Protokoll (nur Administratoren). Rollen: Mitarbeiter, Manager, Administrator |
 | Rechtliche Dokumente | Datenschutzunterlagen, aus Ihren Firmenangaben gefüllt, als Word-Datei oder PDF, dazu jährliche Löschprüfung |
@@ -28,6 +29,7 @@ Webanwendung für Kfz-Werkstätten mit Windows-Desktopanwendung. Beide arbeiten 
 - `tests/calendar.js`: Test von Terminkalender und Erinnerungen
 - `tests/roles.js`: Test der Rollen und des Datenbank-Updates
 - `tests/tv.js`: Test von Fernseher, Fernbedienung und Checklisten
+- `tests/cars.js`: Test der Hersteller- und Modellliste
 - `tests/stats.js`: Test der Statistik und des Ausschlusses von den Zu- und Absagen
 - `tests/plates.js`: Test der Schreibweise von Kennzeichen
 - `tests/mfa.js`: Test von Passkeys, Authenticator-App und Notfallcodes
@@ -42,3 +44,8 @@ node tests/e2e.js                        # Test (braucht Playwright)
 cd desktop && npm ci && npm start        # Desktopanwendung starten
 cd desktop && npm run dist               # Installer bauen (Windows, oder Linux mit Wine)
 ```
+
+## Fahrzeugliste
+
+`server/public/assets/cars.json` enthält eine Zeile je Hersteller: `a` = andere Schreibweisen, `m` = Modelle. Neue Modelle können dort direkt ergänzt werden.
+Quellen: eigene Zusammenstellung, [auto-parts-db](https://www.npmjs.com/package/auto-parts-db) (MIT), Fahrzeugregister [Traficom](https://opendata.traficom.fi/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), über fi-vehicle-catalog, gefiltert und umbenannt), abgeglichen mit EEA (CC BY 4.0) und RDW.

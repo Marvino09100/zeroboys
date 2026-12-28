@@ -1,11 +1,6 @@
 <?php
 declare(strict_types=1);
 
-const MAKES = ['Alfa Romeo', 'Audi', 'BMW', 'BYD', 'Chevrolet', 'Citroën', 'Cupra', 'Dacia', 'DS', 'Fiat', 'Ford', 'Honda',
-    'Hyundai', 'Iveco', 'Jaguar', 'Jeep', 'Kia', 'Land Rover', 'Lexus', 'MAN', 'Mazda', 'Mercedes-Benz', 'MG', 'Mini',
-    'Mitsubishi', 'Nissan', 'Opel', 'Peugeot', 'Polestar', 'Porsche', 'Renault', 'Saab', 'Seat', 'Skoda', 'Smart',
-    'Subaru', 'Suzuki', 'Tesla', 'Toyota', 'Volkswagen', 'Volvo'];
-
 /**
  * Alle Formulare an einer Stelle.
  * Feld: [Beschriftung, Typ, Höchstlänge, Zusatzangaben]
@@ -36,7 +31,7 @@ function entity(string $typ): array
             'table' => 'vehicles', 'new' => 'Neues Auto', 'edit' => 'Fahrzeug bearbeiten', 'parent' => ['customer_id', 'kunde'], 'page' => 'fahrzeug',
             'fields' => [
                 'make' => ['Hersteller', 'make', 60, ['required' => true]],
-                'model' => ['Modell', 'text', 80, ['required' => true]],
+                'model' => ['Modell', 'model', 80, ['required' => true]],
                 'plate' => ['Kennzeichen', 'plate', 15, ['upper' => true, 'ph' => 'HGW M 201', 'hint' => 'Mit Leerzeichen zwischen Ort, Buchstaben und Zahl']],
                 'vin' => ['Fahrgestellnummer (FIN)', 'vin', 17, ['upper' => true]],
                 'hsn' => ['HSN (Schlüssel 2.1)', 'text', 4, ['upper' => true]],
@@ -81,7 +76,7 @@ function entity(string $typ): array
                 'title' => ['Titel', 'text', 150, ['required' => true, 'wide' => true]],
                 'category' => ['Bereich', 'select', 40, ['required' => true, 'options' => ['Allgemein', 'Motor', 'Getriebe', 'Bremsen', 'Fahrwerk', 'Elektrik', 'Klima', 'Karosserie', 'Diagnose', 'Werkzeug']]],
                 'make' => ['Hersteller', 'make', 60, ['hint' => 'Leer lassen, wenn der Tipp für alle gilt']],
-                'model' => ['Modell', 'text', 80],
+                'model' => ['Modell', 'model', 80],
                 'body' => ['Beschreibung', 'textarea', 20000, ['required' => true, 'rows' => 12]],
             ],
         ],
@@ -89,7 +84,7 @@ function entity(string $typ): array
             'table' => 'resets', 'new' => 'Neuer Service-Reset', 'edit' => 'Service-Reset bearbeiten', 'parent' => null, 'page' => 'reset',
             'fields' => [
                 'make' => ['Hersteller', 'make', 60, ['required' => true]],
-                'model' => ['Modell', 'text', 80, ['required' => true, 'ph' => 'z. B. Golf VII']],
+                'model' => ['Modell', 'model', 80, ['required' => true, 'ph' => 'z. B. Golf VII']],
                 'year_from' => ['Baujahr von', 'number', 4],
                 'year_to' => ['Baujahr bis', 'number', 4],
                 'kind' => ['Was wird zurückgesetzt?', 'select', 40, ['required' => true, 'options' => ['Ölservice', 'Inspektion', 'Öl + Inspektion', 'Bremsen', 'Reifendruck', 'Sonstiges']]],
@@ -130,6 +125,12 @@ function read_fields(array $fields): array
         }
         if ($type === 'plate') {
             $v = plate_format($v);
+        }
+        if ($type === 'make') {
+            $v = car_make($v);
+        }
+        if ($type === 'model') {
+            $v = car_model($data['make'] ?? '', $v);
         }
         if ($type === 'number') {
             $v = str_replace(['.', ' '], '', $v); // "120.000" ist im Deutschen 120000

@@ -14,7 +14,7 @@ const db = (code, file = `${root}/app/db.php`) => execFileSync('php', ['-r', `re
 const counts = "foreach (['users','passkeys','recovery_codes','customers','vehicles','history','tips','resets','appointments','reminders','audit'] as $t) echo $t, val(\"SELECT COUNT(*) FROM $t\"), ' ';";
 // Stand 1.4.0: dasselbe Schema ohne Schritt 5, mit abhängigen Daten in allen Tabellen
 const old = path.join(data, 'db-alt.php'), source = fs.readFileSync(path.join(root, 'app/db.php'), 'utf8');
-fs.writeFileSync(old, source.replace(/\n        5 => "[^"]*",\n        6 => "[^"]*",\n        7 => "[^"]*",\n        8 => "[^"]*",\n        9 => "[^"]*",\n[^\n]*\n        10 => "[^"]*",\n[^\n]*\n        11 => "[^"]*",/, ''));
+fs.writeFileSync(old, source.replace(/\n        5 => "[^]*?\n    \];/, '\n    ];').replace("__DIR__ . '/cars.php'", `'${root}/app/cars.php'`));
 const before = db(`$h = password_hash('${PW}', PASSWORD_DEFAULT); $n = now();
 foreach (['chef' => 'admin', 'azubi' => 'mitarbeiter'] as $u => $r) q('INSERT INTO users (username,name,password_hash,role,created_at) VALUES (?,?,?,?,?)', [$u, ucfirst($u), $h, $r, $n]);
 q("INSERT INTO passkeys (user_id,cred_id,public_key,rp_id,name,created_at) VALUES (2,'x','k','alt','Alt',?)", [$n]); q("INSERT INTO recovery_codes (user_id,hash) VALUES (2,'h')");
@@ -36,7 +36,7 @@ const ok = (n) => console.log('ok  ' + n);
   let failed = false;
   try {
     assert.match(before, /passkeys1 recovery_codes1 customers2/);
-    assert.equal(after, before + '|111ok0Azubi');
+    assert.equal(after, before + '|131ok0Azubi');
     db("q('DELETE FROM passkeys'); q('DELETE FROM recovery_codes');");
     ok('Datenbank-Update: alle Daten und Verknüpfungen erhalten');
     for (let i = 0; i < 50; i++) { try { await fetch(base); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }

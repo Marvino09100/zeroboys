@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 // Statistik: Arbeiten, Termine und Kunden der ganzen Werkstatt je Jahr sowie die Antworten auf Termine.
+// Grundlage sind die Tabellen stat_*, die Auslöser in db.php (Schritt 13) aktuell halten.
 // Bewusst keine Auswertung, wer wie viele Arbeiten einträgt.
 
 /** Anzahl je Schlüssel, z. B. je Monat oder Art. */
@@ -38,10 +39,10 @@ function bar_list(string $title, array $n, bool $sort = true): void
 /** Antworten je Person auf Termine, die andere angelegt haben. Mitarbeiter sehen nur die eigenen Zahlen. */
 function answer_stats(string $year): array
 {
-    $since = max("$year-01-01", setting('attendance_since', '2000-01-01'));
+    $since = max("$year-01-01", setting('attendance_since', '2000-01-01'), date('Y-m-d', strtotime('-3 years')));
     return rows("SELECT u.name, COUNT(a.id) AS total, COALESCE(SUM(t.answer = 1), 0) AS yes, COALESCE(SUM(t.answer = 0), 0) AS no
-        FROM users u LEFT JOIN appointments a ON a.date BETWEEN max(?, substr(u.created_at, 1, 10)) AND ? AND a.status <> 'Abgesagt' AND a.created_by IS NOT u.id
-        LEFT JOIN attendance t ON t.appointment_id = a.id AND t.user_id = u.id AND t.slot = a.date || ' ' || a.start || ' ' || a.until
+        FROM users u LEFT JOIN stat_dates a ON a.date BETWEEN max(?, substr(u.created_at, 1, 10)) AND ? AND a.status <> 'Abgesagt' AND a.creator IS NOT u.id
+        LEFT JOIN stat_answers t ON t.appointment_id = a.id AND t.user_id = u.id AND t.slot = a.slot
         WHERE u.active = 1 AND u.attends = 1" . (can_manage() ? '' : ' AND u.id = ' . (int) current_user()['id']) . ' GROUP BY u.id ORDER BY fold(u.name)', [$since, "$year-12-31"]);
 }
 
@@ -53,20 +54,20 @@ function page_statistik(): void
     $key = function (int $year) use ($y, $now): array {
         $par = ["$year-01-01", "$year-" . ($y === $now ? date('m-d') : '12-31')];
         return [
-            'Eingetragene Arbeiten' => (int) val('SELECT COUNT(*) FROM history WHERE date BETWEEN ? AND ?', $par),
-            'Bearbeitete Fahrzeuge' => (int) val('SELECT COUNT(DISTINCT vehicle_id) FROM history WHERE date BETWEEN ? AND ?', $par),
-            'Termine' => (int) val("SELECT COUNT(*) FROM appointments WHERE status <> 'Abgesagt' AND date BETWEEN ? AND ?", $par),
-            'Neue Kunden' => (int) val('SELECT COUNT(*) FROM customers WHERE substr(created_at, 1, 10) BETWEEN ? AND ?', $par),
+            'Eingetragene Arbeiten' => (int) val('SELECT COUNT(*) FROM stat_work WHERE date BETWEEN ? AND ?', $par),
+            'Bearbeitete Fahrzeuge' => (int) val('SELECT COUNT(DISTINCT car) FROM stat_work WHERE date BETWEEN ? AND ?', $par),
+            'Termine' => (int) val("SELECT COUNT(*) FROM stat_dates WHERE status <> 'Abgesagt' AND date BETWEEN ? AND ?", $par),
+            'Neue Kunden' => (int) val('SELECT COUNT(*) FROM stat_customers WHERE date BETWEEN ? AND ?', $par),
         ];
     };
     [$this_year, $before] = [$key($y), $key($y - 1)];
     $par = ["$y-01-01", "$y-12-31"];
-    $work = counts('SELECT substr(date, 6, 2) AS k, COUNT(*) AS n FROM history WHERE date BETWEEN ? AND ? GROUP BY k', $par);
-    $dates = counts("SELECT substr(date, 6, 2) AS k, COUNT(*) AS n FROM appointments WHERE status <> 'Abgesagt' AND date BETWEEN ? AND ? GROUP BY k", $par);
-    $kinds = counts('SELECT kind AS k, COUNT(*) AS n FROM history WHERE date BETWEEN ? AND ? GROUP BY k', $par);
-    $makes = counts('SELECT v.make AS k, COUNT(*) AS n FROM history e JOIN vehicles v ON v.id = e.vehicle_id WHERE e.date BETWEEN ? AND ? GROUP BY fold(v.make)', $par);
-    $status = counts('SELECT status AS k, COUNT(*) AS n FROM appointments WHERE date BETWEEN ? AND ? GROUP BY k', $par);
-    $dow = counts("SELECT strftime('%w', date) AS k, COUNT(*) AS n FROM appointments WHERE status <> 'Abgesagt' AND date BETWEEN ? AND ? GROUP BY k", $par);
+    $work = counts('SELECT substr(date, 6, 2) AS k, COUNT(*) AS n FROM stat_work WHERE date BETWEEN ? AND ? GROUP BY k', $par);
+    $dates = counts("SELECT substr(date, 6, 2) AS k, COUNT(*) AS n FROM stat_dates WHERE status <> 'Abgesagt' AND date BETWEEN ? AND ? GROUP BY k", $par);
+    $kinds = counts('SELECT kind AS k, COUNT(*) AS n FROM stat_work WHERE date BETWEEN ? AND ? GROUP BY k', $par);
+    $makes = counts('SELECT make AS k, COUNT(*) AS n FROM stat_work WHERE date BETWEEN ? AND ? GROUP BY fold(make)', $par);
+    $status = counts('SELECT status AS k, COUNT(*) AS n FROM stat_dates WHERE date BETWEEN ? AND ? GROUP BY k', $par);
+    $dow = counts("SELECT strftime('%w', date) AS k, COUNT(*) AS n FROM stat_dates WHERE status <> 'Abgesagt' AND date BETWEEN ? AND ? GROUP BY k", $par);
     $days = [];
     foreach (WEEKDAYS as $i => $name) {
         $n = $dow[($i + 1) % 7] ?? 0;
@@ -97,8 +98,8 @@ function page_statistik(): void
             <div class="card scroll"><table class="log"><thead><tr><th>Name</th><th>Termine</th><th>Zugesagt</th><th>Abgesagt</th><th>Ohne Antwort</th></tr></thead><tbody>
                 <?php foreach ($answers as $a): ?><tr><td><?= h($a['name']) ?></td><td><?= (int) $a['total'] ?></td><td><?= (int) $a['yes'] ?></td><td><?= (int) $a['no'] ?></td><td><?= $a['total'] - $a['yes'] - $a['no'] ?></td></tr><?php endforeach ?>
             </tbody></table></div>
-            <p class="hint">Gezählt werden Termine, die andere angelegt haben, seit es die Zu- und Absagen gibt. Abgesagte Termine und ausgeschlossene Benutzer zählen nicht mit.<?= can_manage() ? ' Mitarbeiter sehen hier nur ihre eigenen Zahlen.' : '' ?></p>
+            <p class="hint">Gezählt werden Termine, die andere angelegt haben, seit es die Zu- und Absagen gibt, höchstens drei Jahre zurück. Abgesagte Termine und ausgeschlossene Benutzer zählen nicht mit.<?= can_manage() ? ' Mitarbeiter sehen hier nur ihre eigenen Zahlen.' : '' ?></p>
         <?php endif ?>
-        <p class="hint">Gelöschte Kunden, Fahrzeuge und Termine fehlen in der Statistik, frühere Jahre können deshalb niedriger ausfallen.</p>
+        <p class="hint">Die Statistik führt eigene Zahlen ohne Namen und Kennzeichen. Gelöschte Kunden, Fahrzeuge und Termine bleiben darin gezählt. Nur Korrekturen wirken sich aus: eine einzeln gelöschte Arbeit, ein geplanter Termin, der vor seinem Tag gelöscht wird, und Kunden oder Termine, die noch am Tag der Anlage gelöscht werden.</p>
     <?php }, 'statistik');
 }
