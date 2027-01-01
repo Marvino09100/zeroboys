@@ -9,7 +9,7 @@
 # Der Pi startet danach ohne Desktop direkt in die Anzeige, installiert Sicherheitsupdates selbst
 # und speichert keine Kundendaten. Das Skript darf mehrfach ausgeführt werden.
 set -euo pipefail
-VERSION=1.15.0
+VERSION=1.15.1
 
 BENUTZER=wis-tv
 HEIM=/var/lib/wis-tv
@@ -191,22 +191,15 @@ ENDE
 cat > /usr/local/bin/wis-tv-browser <<'ENDE'
 #!/bin/bash
 # Startet den Browser im Vollbild. Ohne Verbindung lädt er später selbst nach.
-# Bis er sein Fenster öffnet, bleibt das letzte Startbild stehen. Er legt sich dann darüber.
-bild() { timeout 300 imv-wayland -f -s full -b 0f2028 /usr/share/plymouth/themes/wis/fertig.png >/dev/null; }
+# Bis er geladen ist, bleibt das letzte Startbild stehen.
 if command -v imv-wayland >/dev/null; then
-    # Klappt es mit dem Grafikchip nicht, sofort noch einmal ohne
-    { bild || { [ "$SECONDS" -lt 10 ] && echo 'Startbild: zweiter Versuch ohne Grafikchip' && LIBGL_ALWAYS_SOFTWARE=1 bild; }; } &
+    timeout 60 imv-wayland -f -s full -b 0f2028 /usr/share/plymouth/themes/wis/fertig.png >/dev/null 2>&1 &
 fi
-# Der Grafikchip bis zum Pi 3 kann nicht mehr, was Chromium verlangt. Ohne diese Option probiert der Browser ihn beim
-# Start trotzdem mehrmals aus, und der Bildschirm bleibt minutenlang schwarz. Für die ruhige Anzeige genügt der Prozessor.
-OPTIONEN=()
-MODELL=$( { tr -d '\0' < "${WIS_MODELLDATEI:-/proc/device-tree/model}"; } 2>/dev/null || true)
-if [[ "$MODELL" =~ Raspberry\ Pi\ ([23]|Zero|Model|Compute\ Module\ 3) ]]; then OPTIONEN=(--disable-gpu --disable-software-rasterizer); fi
-# Der Browser braucht keine Desktop-Dienste. Sind sie installiert, aber ohne Desktop nicht bereit, wartet er lange auf sie.
-export DBUS_SESSION_BUS_ADDRESS=disabled:
+# Der Pi 3 hat wenig Speicher und eine langsame SD-Karte. Teile des Browsers geben sonst nach 15 Sekunden auf, und das
+# Fenster bleibt leer. Raspberry Pi OS verlängert die Frist selbst nur bei Geräten bis 512 MB.
+echo "Browser startet $(cut -d. -f1 /proc/uptime) Sekunden nach dem Einschalten"
 BROWSER=$(command -v chromium || command -v chromium-browser)
-echo "Browser startet $(cut -d. -f1 /proc/uptime) Sekunden nach dem Einschalten (${MODELL:-Modell unbekannt}${OPTIONEN:+, ohne Grafikchip})"
-exec "$BROWSER" --kiosk --ozone-platform=wayland "${OPTIONEN[@]}" --user-data-dir="$HOME/browser" --disk-cache-size=20000000 \
+exec "$BROWSER" --ipc-connection-timeout=120 --kiosk --ozone-platform=wayland --user-data-dir="$HOME/browser" --disk-cache-size=20000000 \
     --no-first-run --no-default-browser-check --noerrdialogs --disable-session-crashed-bubble --hide-crash-restore-bubble \
     --password-store=basic --disable-features=Translate --disable-pinch --force-dark-mode --autoplay-policy=user-gesture-required \
     "$WIS_ADRESSE/?p=tv&geraet=$WIS_GERAET"
@@ -215,17 +208,11 @@ cat > /usr/local/bin/wis-tv-vorbereiten <<'ENDE'
 #!/bin/bash
 # Läuft vor der Anzeige, solange noch das Startbild zu sehen ist: höchstens eine Minute auf das Netzwerk warten,
 # dann das Auto ins Ziel fahren lassen und den Bildschirm übergeben.
-# Nebenbei die Browserdateien schon von der SD-Karte in den Speicher lesen, dann öffnet sich der Browser danach schneller.
-for ordner in /usr/lib/chromium /usr/lib/chromium-browser; do
-    [ -d "$ordner" ] || continue
-    timeout 45 find "$ordner" -maxdepth 1 -type f -size +200k -exec cat {} + > /dev/null 2>&1 &
-done
 while [ "$SECONDS" -lt 60 ]; do
     curl -fsS --max-time 5 -o /dev/null "$WIS_ADRESSE/assets/tv.js" 2>/dev/null && break
     sleep 1
 done
 echo "Netzwerk bereit oder Wartezeit vorbei: $(cut -d. -f1 /proc/uptime) Sekunden nach dem Einschalten"
-wait
 if plymouth --ping 2>/dev/null; then
     plymouth update --status=wis-bereit
     sleep 2

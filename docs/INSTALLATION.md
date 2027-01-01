@@ -35,7 +35,9 @@ Vorher in der *Verwaltung* ein Backup herunterladen. Dann die Ordner `app`, `bin
 
 **Von Version 1.5.0 oder älter:** Vorhandene Kennzeichen werden beim Update einheitlich geschrieben, z. B. „HGW M 201“. Ohne Trennung erfasste wie „HGWM201“ sind nicht eindeutig (HGW M oder HG WM) und bleiben unverändert. Das Formular fragt beim nächsten Bearbeiten nach.
 
-**Von Version 1.14.0 oder älter:** Erst den Server aktualisieren, vorher ein Backup machen. Dann auf dem Raspberry Pi das neue `einrichten.sh` einmal ausführen und neu starten. Das verkürzt den schwarzen Bildschirm nach dem Startbild. Die Kopplung bleibt erhalten.
+**Von Version 1.15.0:** Am Server ist nichts zu tun. Auf dem Raspberry Pi das neue `einrichten.sh` (1.15.1) ausführen und neu starten. Mit dem Skript 1.15.0 kann der Bildschirm nach dem Startbild schwarz bleiben.
+
+**Von Version 1.14.0 oder älter:** Erst den Server aktualisieren, vorher ein Backup machen. Dann auf dem Raspberry Pi das neue `einrichten.sh` einmal ausführen und neu starten. Die Kopplung bleibt erhalten.
 
 **Von Version 1.13.0:** Nur den Server aktualisieren, vorher ein Backup machen. Die Tabelle für Vormerkungen entsteht beim ersten Aufruf. *Datenschutzhinweise für Kunden*, *Verzeichnis* und *Löschkonzept* neu herunterladen.
 
@@ -112,7 +114,7 @@ Nach dem Koppeln den Pi mindestens eine Minute eingeschaltet lassen, damit er si
 
 **Prüfen, ob alles eingerichtet ist:** `sudo bash /boot/firmware/einrichten.sh --pruefen` zeigt eine Liste und ändert nichts.
 
-**Bild bleibt nach dem Startbild lange schwarz:** Der Browser braucht auf dem Raspberry Pi 3 etwas Zeit. Bis er bereit ist, soll das Startbild stehen bleiben. Ist es länger als etwa eine Minute schwarz: Tastatur anschließen, *Strg + Alt + F2*, anmelden und `sudo journalctl -u wis-tv -n 50` ausführen.
+**Bild bleibt nach dem Startbild lange schwarz:** Der Browser braucht auf dem Raspberry Pi 3 etwas Zeit. Bis er bereit ist, kann der Bildschirm kurz schwarz sein. Dauert es länger als fünf Minuten: Tastatur anschließen, *Strg + Alt + F2*, anmelden und `sudo journalctl -u wis-tv -n 50` ausführen.
 
 ### Bedienen
 
