@@ -70,6 +70,15 @@ function entity(string $typ): array
                 'notes' => ['Notizen', 'textarea', 5000],
             ],
         ],
+        'vormerkung' => [
+            'table' => 'todos', 'new' => 'Neue Vormerkung', 'edit' => 'Vormerkung bearbeiten', 'parent' => null, 'page' => 'vormerkung',
+            'fields' => [
+                'guest' => ['Oder Name und Telefon', 'text', 120, ['wide' => true, 'hint' => 'Nur wenn die Person noch nicht als Kunde erfasst ist. Ohne Kunde bleibt beides leer.']],
+                'title' => ['Was ist zu tun?', 'text', 150, ['required' => true, 'ph' => 'z. B. Zahnriemen wechseln, Teile bestellen']],
+                'due' => ['Spätestens bis', 'date', 10, ['hint' => 'Kann leer bleiben']],
+                'notes' => ['Notizen', 'textarea', 5000],
+            ],
+        ],
         'tipp' => [
             'table' => 'tips', 'new' => 'Neuer Tipp', 'edit' => 'Tipp bearbeiten', 'parent' => null, 'page' => 'tipp',
             'fields' => [
@@ -179,17 +188,17 @@ function read_form(string $typ): array
     if ($typ === 'kunde' && $data['last_name'] === '' && $data['company'] === '') {
         $err['last_name'] = 'Bitte Nachname oder Firma eingeben.';
     }
-    if ($typ === 'termin') {
+    if ($typ === 'termin' || $typ === 'vormerkung') {
         $v = post('vehicle_id') !== '' ? row('SELECT id, customer_id FROM vehicles WHERE id = ?', [(int) post('vehicle_id')]) : null;
         $data['vehicle_id'] = $v ? (int) $v['id'] : null;
         $data['customer_id'] = $v ? (int) $v['customer_id'] : (val('SELECT id FROM customers WHERE id = ?', [(int) post('customer_id')]) ?: null);
         if ($data['customer_id']) {
             $data['guest'] = '';
             unset($err['guest']);
-        } elseif ($data['guest'] === '') {
+        } elseif ($typ === 'termin' && $data['guest'] === '') {
             $err['guest'] = 'Bitte oben einen Kunden auswählen oder hier einen Namen eintragen.';
         }
-        if (!isset($err['start']) && !isset($err['until']) && $data['until'] <= $data['start']) {
+        if ($typ === 'termin' && !isset($err['start']) && !isset($err['until']) && $data['until'] <= $data['start']) {
             $err['until'] = 'Das Ende muss nach dem Beginn liegen.';
         }
     }

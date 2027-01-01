@@ -35,6 +35,8 @@ Vorher in der *Verwaltung* ein Backup herunterladen. Dann die Ordner `app`, `bin
 
 **Von Version 1.5.0 oder älter:** Vorhandene Kennzeichen werden beim Update einheitlich geschrieben, z. B. „HGW M 201“. Ohne Trennung erfasste wie „HGWM201“ sind nicht eindeutig (HGW M oder HG WM) und bleiben unverändert. Das Formular fragt beim nächsten Bearbeiten nach.
 
+**Von Version 1.13.0:** Nur den Server aktualisieren, vorher ein Backup machen. Die Tabelle für Vormerkungen entsteht beim ersten Aufruf. *Datenschutzhinweise für Kunden*, *Verzeichnis* und *Löschkonzept* neu herunterladen.
+
 **Von Version 1.12.0:** Nur den Server aktualisieren. Vorhandene Anleitungen werden automatisch gegliedert angezeigt, ihr Text bleibt unverändert.
 
 **Von Version 1.11.0:** Nur den Server aktualisieren. Beim ersten Aufruf gleicht das System die Schreibweise vorhandener Hersteller und Modelle an die Liste an und legt eigene Zahlen für die Statistik an. Vorher unbedingt ein Backup machen und `app` und `public` vollständig hochladen. *Verzeichnis* und *Löschkonzept* neu herunterladen.

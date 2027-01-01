@@ -211,6 +211,7 @@ function page_termine(): void
         $day = $view === 'tag'; ?>
         <div class="head"><h1>Termine</h1>
             <button class="btn deskonly" type="button" data-print>Drucken</button>
+            <a class="btn" href="<?= h(url('vormerkungen')) ?>">Vorgemerkt</a>
             <a class="btn" href="<?= h(url('erinnerungen')) ?>">Erinnerungen</a>
             <a class="btn primary" href="<?= h(url('formular', ['typ' => 'termin', 'd' => $new])) ?>">+ Neuer Termin</a></div>
         <div class="calbar">

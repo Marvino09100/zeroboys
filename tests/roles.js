@@ -36,7 +36,7 @@ const ok = (n) => console.log('ok  ' + n);
   let failed = false;
   try {
     assert.match(before, /passkeys1 recovery_codes1 customers2/);
-    assert.equal(after, before + '|131ok0Azubi');
+    assert.equal(after, before + '|141ok0Azubi');
     db("q('DELETE FROM passkeys'); q('DELETE FROM recovery_codes');");
     ok('Datenbank-Update: alle Daten und Verknüpfungen erhalten');
     for (let i = 0; i < 50; i++) { try { await fetch(base); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }

@@ -49,7 +49,7 @@ const php = spawn('php', ['-S', 'localhost:8124', '-t', path.join(root, 'public'
     const termin = '?' + p.url().split('?')[1];
     console.log('ok  Einrichtung, Erfassung und Termin per Handy');
 
-    const pages = { start: '?p=start', termine: '?p=termine', tag: '?p=termine&ansicht=tag', monat: '?p=termine&ansicht=monat', termin, neuertermin: '?p=formular&typ=termin', erinnerungen: '?p=erinnerungen', erinnerung: '?p=erinnerung&id=1', kundeedit: `?p=formular&typ=kunde&id=${kid}`, kunden: '?p=kunden', kunde, fahrzeug: auto, formular: `?p=formular&typ=fahrzeug&zu=${kid}`, eintrag: '?p=formular&typ=eintrag&zu=1', resets: '?p=resets', reset, tipps: '?p=tipps', tipp, verwaltung: '?p=verwaltung', statistik: '?p=statistik', loeschen: `?p=loeschen&typ=kunde&id=${kid}`, passwort: '?p=passwort', sicherheit: '?p=sicherheit', rechtliches: '?p=rechtliches', dokument: '?p=dokument&d=vvt' };
+    const pages = { start: '?p=start', termine: '?p=termine', tag: '?p=termine&ansicht=tag', monat: '?p=termine&ansicht=monat', termin, neuertermin: '?p=formular&typ=termin', erinnerungen: '?p=erinnerungen', vormerkungen: '?p=vormerkungen', neuevormerkung: '?p=formular&typ=vormerkung', erinnerung: '?p=erinnerung&id=1', kundeedit: `?p=formular&typ=kunde&id=${kid}`, kunden: '?p=kunden', kunde, fahrzeug: auto, formular: `?p=formular&typ=fahrzeug&zu=${kid}`, eintrag: '?p=formular&typ=eintrag&zu=1', resets: '?p=resets', reset, tipps: '?p=tipps', tipp, verwaltung: '?p=verwaltung', statistik: '?p=statistik', loeschen: `?p=loeschen&typ=kunde&id=${kid}`, passwort: '?p=passwort', sicherheit: '?p=sicherheit', rechtliches: '?p=rechtliches', dokument: '?p=dokument&d=vvt' };
     // Zwei Fernseher koppeln, damit Auswahl und Fernbedienung mitgeprüft werden
     for (const name of ['Hebebühne 1', 'Hebebühne hinten links']) {
       const tv = await (await browser.newContext()).newPage(); await tv.goto(base + '?p=tv');
@@ -109,7 +109,7 @@ const php = spawn('php', ['-S', 'localhost:8124', '-t', path.join(root, 'public'
     await p.tap('.account .link');
     await p.waitForURL(/p=anmelden/);
     assert.deepEqual(problems, []);
-    console.log('ok  30 Seiten in 5 Größen, Live-Suche, Kontomenü, Abmelden');
+    console.log('ok  32 Seiten in 5 Größen, Live-Suche, Kontomenü, Abmelden');
   } catch (e) {
     failed = true;
     console.error('FEHLER', e.message, [...new Set(problems)].slice(0, 40));

@@ -7,9 +7,10 @@ Webanwendung für Kfz-Werkstätten mit Windows-Desktopanwendung. Beide arbeiten 
 | Kunden | Kundenerfassung, Fahrzeuge („Neues Auto“), Service- und Reparaturhistorie. Suche nach Name, Hersteller, Kennzeichen, FIN, Telefon |
 | Termine | Tages-, Wochen- und Monatsansicht, Termine direkt aus Kunde oder Fahrzeug, erledigte Termine per Klick in die Historie |
 | Erinnerungen | Fällige HU und Services, vorbereitete Nachricht per E-Mail, Telefon oder SMS, nur mit Einwilligung |
+| Vorgemerkt | Arbeiten und Erinnerungen ohne festen Termin, mit oder ohne Kunde und Frist, per Klick zum Termin |
 | Service-Reset | Schritt-für-Schritt-Anleitungen je Hersteller und Modell |
 | Tipps & Tricks | Werkstattwissen nach Bereich und Hersteller |
-| Start | Schnellsuche und fällige HU- und Servicetermine |
+| Start | Schnellsuche, heutige Termine, Vorgemerktes und fällige HU- und Servicetermine |
 | Teilnahme an Terminen | Alle außer dem Ersteller können zu- oder absagen, Farben in Tages-, Wochen- und Monatsansicht, einzelne Benutzer in der Verwaltung ausschließbar |
 | Hersteller und Modelle | Suchfeld mit Auswahlliste (365 Hersteller, über 5000 Modelle), eigene Eingaben möglich, einheitliche Schreibweise |
 | Anleitungen | Editor für Schritte, Unterpunkte, Abschnitte und Warnhinweise bei Service-Reset und Tipps |
@@ -30,6 +31,7 @@ Webanwendung für Kfz-Werkstätten mit Windows-Desktopanwendung. Beide arbeiten 
 - `tests/calendar.js`: Test von Terminkalender und Erinnerungen
 - `tests/roles.js`: Test der Rollen und des Datenbank-Updates
 - `tests/tv.js`: Test von Fernseher, Fernbedienung und Checklisten
+- `tests/todos.js`: Test der Vormerkungen
 - `tests/steps.js`: Test des Editors für Anleitungen
 - `tests/cars.js`: Test der Hersteller- und Modellliste
 - `tests/stats.js`: Test der Statistik und des Ausschlusses von den Zu- und Absagen

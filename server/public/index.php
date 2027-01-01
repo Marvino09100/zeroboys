@@ -18,7 +18,7 @@ foreach (['pdo_sqlite', 'mbstring', 'ctype', 'openssl'] as $ext) {
         exit("Die PHP-Erweiterung $ext fehlt. Bitte in Plesk aktivieren.");
     }
 }
-foreach (['db', 'auth', 'mfa', 'qr', 'helpers', 'calendar', 'entities', 'steps', 'pages', 'legal', 'tv', 'stats'] as $f) {
+foreach (['db', 'auth', 'mfa', 'qr', 'helpers', 'calendar', 'todos', 'entities', 'steps', 'pages', 'legal', 'tv', 'stats'] as $f) {
     require dirname(__DIR__) . "/app/$f.php";
 }
 
@@ -90,6 +90,8 @@ try {
         'start' => page_start(),
         'termine' => page_termine(),
         'termin' => page_termin(),
+        'vormerkungen' => page_vormerkungen(),
+        'vormerkung' => page_vormerkung(),
         'statistik' => page_statistik(),
         'kundenwahl' => page_kundenwahl(),
         'erinnerungen' => page_erinnerungen(),

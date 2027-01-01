@@ -38,8 +38,8 @@ const php = spawn('php', ['-S', 'localhost:8132', '-t', path.join(root, 'public'
 
     // Altbestand: Schritt 12 gleicht Fahrzeuge, Tipps und Resets an
     db(`$n = now(); q("INSERT INTO customers (last_name,created_at,updated_at) VALUES ('Test',?,?)", [$n, $n]); foreach ([['vw','golf 7'],['Volkswagen','Golf'],['Eigenbau','X 1']] as [$m, $t]) q("INSERT INTO vehicles (customer_id,make,model,created_at,updated_at) VALUES (1,?,?,?,?)", [$m, $t, $n, $n]); q("INSERT INTO tips (title,category,make,model,body,created_at,updated_at) VALUES ('T','Motor','opel','ASTRA H','x',?,?)", [$n, $n]); q("INSERT INTO resets (make,model,kind,steps,created_at,updated_at) VALUES ('skoda','fabia 2','Bremsen','x',?,?)", [$n, $n]);
-      foreach (rows("SELECT name FROM sqlite_master WHERE type = 'trigger'") as $t) db()->exec('DROP TRIGGER ' . $t['name']); foreach (['stat_work', 'stat_dates', 'stat_customers', 'stat_answers'] as $t) db()->exec("DROP TABLE $t"); db()->exec('PRAGMA user_version = 11');`);
-    assert.equal(db("foreach (['vehicles','tips','resets'] as $t) echo json_encode(array_map('array_values', rows(\"SELECT make, model, version FROM $t\"))); echo val('PRAGMA user_version'), val('SELECT COUNT(*) FROM stat_customers');"), '[["Volkswagen","Golf VII",2],["Volkswagen","Golf",1],["Eigenbau","X 1",1]][["Opel","Astra H",2]][["Skoda","Fabia II",2]]131');
+      foreach (rows("SELECT name FROM sqlite_master WHERE type = 'trigger'") as $t) db()->exec('DROP TRIGGER ' . $t['name']); foreach (['todos', 'stat_work', 'stat_dates', 'stat_customers', 'stat_answers'] as $t) db()->exec("DROP TABLE $t"); db()->exec('PRAGMA user_version = 11');`);
+    assert.equal(db("foreach (['vehicles','tips','resets'] as $t) echo json_encode(array_map('array_values', rows(\"SELECT make, model, version FROM $t\"))); echo val('PRAGMA user_version'), val('SELECT COUNT(*) FROM stat_customers');"), '[["Volkswagen","Golf VII",2],["Volkswagen","Golf",1],["Eigenbau","X 1",1]][["Opel","Astra H",2]][["Skoda","Fabia II",2]]141');
     ok('Vorhandene Daten angeglichen');
 
     // Auswahl im Formular

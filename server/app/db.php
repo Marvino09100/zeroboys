@@ -263,6 +263,23 @@ function migrate(PDO $p): void
         CREATE TRIGGER stat_answers_del AFTER DELETE ON attendance WHEN EXISTS (SELECT 1 FROM appointments WHERE id = OLD.appointment_id) BEGIN
             DELETE FROM stat_answers WHERE appointment_id = OLD.appointment_id AND user_id = OLD.user_id; END;
         ",
+        // Vormerkungen ohne festen Termin. Wird der daraus entstandene Termin abgesagt oder vorher gelöscht, ist die Arbeit wieder offen.
+        14 => "
+        CREATE TABLE todos (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, due TEXT NOT NULL DEFAULT '',
+            customer_id INTEGER REFERENCES customers(id) ON DELETE CASCADE, vehicle_id INTEGER REFERENCES vehicles(id) ON DELETE SET NULL,
+            guest TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '', done_at TEXT,
+            appointment_id INTEGER REFERENCES appointments(id) ON DELETE SET NULL, $meta);
+        CREATE INDEX todos_open ON todos(done_at, due);
+        CREATE INDEX todos_customer ON todos(customer_id);
+        CREATE INDEX todos_vehicle ON todos(vehicle_id);
+        CREATE INDEX todos_appointment ON todos(appointment_id);
+        CREATE TRIGGER todos_status AFTER UPDATE OF status ON appointments WHEN NEW.status <> OLD.status BEGIN
+            UPDATE todos SET done_at = CASE WHEN NEW.status = 'Abgesagt' THEN NULL ELSE COALESCE(done_at, datetime('now', 'localtime')) END, version = version + 1
+                WHERE appointment_id = NEW.id; END;
+        CREATE TRIGGER todos_lost BEFORE DELETE ON appointments WHEN OLD.status = 'Geplant' AND OLD.date >= date('now', 'localtime') BEGIN
+            UPDATE todos SET done_at = NULL, version = version + 1 WHERE appointment_id = OLD.id; END;
+        ",
     ];
     if ((int) $p->query('PRAGMA user_version')->fetchColumn() >= max(array_keys($steps))) {
         return;
@@ -370,6 +387,7 @@ function cleanup(): void
         [date('Y-m-d H:i:s', strtotime('-12 months')), date('Y-m-d H:i:s', strtotime('-3 years'))]);
     // Termine von Personen, die nie als Kunde erfasst wurden
     q('DELETE FROM appointments WHERE customer_id IS NULL AND date < ?', [date('Y-m-d', strtotime('-12 months'))]);
+    q('DELETE FROM todos WHERE done_at < ?', [date('Y-m-d H:i:s', strtotime('-12 months'))]);
     // Antworten je Person nach drei Jahren aus der Statistik nehmen
     $old = date('Y-m-d', strtotime('-3 years'));
     q('DELETE FROM stat_answers WHERE appointment_id IN (SELECT id FROM stat_dates WHERE date < ?)', [$old]);

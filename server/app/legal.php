@@ -163,7 +163,7 @@ function legal_content(string $key): array
                     'Kontaktdaten: Name, Firma, Anschrift, Telefon, E-Mail',
                     'Fahrzeugdaten: Hersteller, Modell, Kennzeichen, Fahrgestellnummer, Schlüsselnummern, Erstzulassung, Motor, Kilometerstand, Termin der Hauptuntersuchung',
                     'Auftragsdaten: Datum, Art und Umfang der Arbeiten, verbaute Teile, empfohlener nächster Service, Notizen zum Auftrag',
-                    'Termine: Datum, Uhrzeit, Anlass und Status, sowie Vermerke, wann und wie wir Sie an HU oder Service erinnert haben',
+                    'Termine: Datum, Uhrzeit, Anlass und Status, vorgemerkte Arbeiten ohne festen Termin, sowie Vermerke, wann und wie wir Sie an HU oder Service erinnert haben',
                 ]],
                 ['p', 'Wir erhalten diese Daten in der Regel von Ihnen oder aus Ihrem Fahrzeug und Fahrzeugschein. Bringt jemand anderes das Fahrzeug oder meldet uns ein Dritter den Auftrag, zum Beispiel Arbeitgeber, Leasinggeber oder Versicherung, erhalten wir sie von dort.'],
                 ['h', '3. Wofür und auf welcher Grundlage'],
@@ -224,10 +224,10 @@ function legal_content(string $key): array
                     ['Rechtsgrundlage', 'Art. 6 Abs. 1 Buchst. b DSGVO; für Historie nach Auftragsende und Ansprechpartner Buchst. f'],
                     ['Interessenabwägung', 'Interesse: fachgerechte, sichere Arbeit und Klärung von Ansprüchen. Betroffene erwarten eine Historie in ihrer Werkstatt, die Daten sind wenig sensibel, die Speicherung ist befristet und ein Widerspruch möglich. Das Interesse überwiegt daher.'],
                     ['Betroffene', 'Kunden, Interessenten mit Termin, Ansprechpartner von Firmenkunden, Halter und Überbringer'],
-                    ['Daten', 'Kontaktdaten, Fahrzeugdaten einschließlich Kennzeichen und Fahrgestellnummer, Arbeiten, Teile, Kilometerstände, Fälligkeiten, Termine, Notizen, Datum der Datenschutzhinweise; bei Terminen Checkliste sowie Zu- und Absagen mit Name und Zeit des Mitarbeiters'],
+                    ['Daten', 'Kontaktdaten, Fahrzeugdaten einschließlich Kennzeichen und Fahrgestellnummer, Arbeiten, Teile, Kilometerstände, Fälligkeiten, Termine, vorgemerkte Arbeiten, Notizen, Datum der Datenschutzhinweise; bei Terminen Checkliste sowie Zu- und Absagen mit Name und Zeit des Mitarbeiters'],
                     ['Empfänger', "$processors. Im Einzelfall Teilelieferanten, Partnerbetriebe, Prüforganisationen, Versicherungen, Leasinggeber"],
                     ['Drittland', $third],
-                    ['Löschung', "Löschprüfung, wenn seit dem Ende des Jahres mit dem letzten Vorgang $years Jahre vergangen sind; Termine ohne erfassten Kunden nach 12 Monaten; Backups 30 Tage länger. Für die Statistik bleiben Tag, Art der Arbeit, Hersteller und Status ohne Namen und Kennzeichen erhalten"],
+                    ['Löschung', "Löschprüfung, wenn seit dem Ende des Jahres mit dem letzten Vorgang $years Jahre vergangen sind; Termine ohne erfassten Kunden nach 12 Monaten; Vormerkungen 12 Monate nach Erledigung; Backups 30 Tage länger. Für die Statistik bleiben Tag, Art der Arbeit, Hersteller und Status ohne Namen und Kennzeichen erhalten"],
                     ['Schutzmaßnahmen', $tom],
                 ]),
                 ['h', '3. Erinnerungen an Hauptuntersuchung und Service'],
@@ -322,6 +322,7 @@ function legal_content(string $key): array
                 ['table', ['Daten', 'Frist', 'Beginn', 'Begründung'], [
                     ['Kunde, Fahrzeuge, Historie', "$years Jahre", 'Ende des Jahres mit dem letzten Vorgang', 'Regelmäßige Verjährung (§§ 195, 199 BGB), Nachvollziehbarkeit der Arbeiten'],
                     ['Termine ohne erfassten Kunden', '12 Monate, automatisch', 'Tag des Termins', 'Rückfragen, danach kein Zweck mehr'],
+                    ['Vormerkungen', '12 Monate, automatisch', 'Tag der Erledigung', 'Rückfragen, danach kein Zweck mehr. Offene Vormerkungen regelmäßig durchsehen'],
                     ['Termine von Kunden und Vermerke über Erinnerungen', 'Mit dem Kunden oder Fahrzeug', 'Löschung des Kunden oder Fahrzeugs', 'Teil des Vorgangs, vermeidet doppelte Erinnerungen'],
                     ['Zahlen für die Statistik: Tag, Art der Arbeit, Hersteller, Status und interne Nummern, ohne Namen und Kennzeichen', 'Unbefristet', '–', 'Nach dem Löschen des Kunden im System keiner Person mehr zuzuordnen'],
                     ['Anzahl der Zu- und Absagen je Mitarbeiter', '3 Jahre, automatisch', 'Tag des Termins', 'Planung der Termine'],
@@ -799,11 +800,12 @@ function page_loeschpruefung(): void
 {
     require_manager();
     $cut = ((int) date('Y') - RETENTION_YEARS) . '-01-01';
-    // Letzter Vorgang: Neuanlage von Kunde oder Fahrzeug, jüngster Eintrag oder Termin. Reine Korrekturen verlängern nicht.
+    // Letzter Vorgang: Neuanlage von Kunde oder Fahrzeug, jüngster Eintrag, Termin oder Vormerkung. Reine Korrekturen verlängern nicht.
     $list = rows("SELECT * FROM (SELECT c.*, MAX(substr(c.created_at, 1, 10),
             COALESCE((SELECT MAX(substr(v.created_at, 1, 10)) FROM vehicles v WHERE v.customer_id = c.id), ''),
             COALESCE((SELECT MAX(x.date) FROM history x JOIN vehicles v ON v.id = x.vehicle_id WHERE v.customer_id = c.id), ''),
-            COALESCE((SELECT MAX(a.date) FROM appointments a WHERE a.customer_id = c.id AND a.status <> 'Abgesagt'), '')) AS last
+            COALESCE((SELECT MAX(a.date) FROM appointments a WHERE a.customer_id = c.id AND a.status <> 'Abgesagt'), ''),
+            COALESCE((SELECT MAX(substr(t.created_at, 1, 10)) FROM todos t WHERE t.customer_id = c.id), '')) AS last
         FROM customers c) WHERE last < ? ORDER BY last LIMIT 500", [$cut]);
     render('Löschprüfung', function () use ($list, $cut) {
         crumbs(['Rechtliche Dokumente' => url('rechtliches'), 'Löschprüfung' => null]); ?>
