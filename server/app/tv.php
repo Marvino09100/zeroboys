@@ -691,6 +691,7 @@ function remote_control(array $s): void
                     <button class="btn wide" name="aktion" value="aus"<?= $kind === '' ? ' disabled' : '' ?>>Ausblenden</button>
                 </form>
             </section>
+            <p class="hint"><a href="#geraet">Gerät neu starten oder ausschalten</a></p>
             <?php if ($items): ?><h2>Checkliste</h2><?php checklist_ticks($items, $url, false); endif ?>
         </div>
         <h2>Foto zeigen</h2>
@@ -707,10 +708,18 @@ function remote_control(array $s): void
         <h2>Bildschirm</h2>
         <div class="buttons"><a class="btn" href="<?= h(url('fernseherdesign', ['id' => $s['id']])) ?>">Design anpassen</a>
             <?php if (is_admin()): ?><a class="btn danger" href="<?= h(url('fernseherweg', ['id' => $s['id']])) ?>">Bildschirm löschen</a><?php endif ?></div>
-        <?php if (device_ready($s)): ?><details class="card power"><summary>Neu starten oder ausschalten</summary>
-            <p>Der Bildschirm ist dabei kurz dunkel. Nach dem Ausschalten lässt sich das Gerät nur vor Ort wieder einschalten: kurz vom Strom trennen und wieder anschließen.</p>
-            <form method="post" action="<?= h($url) ?>" class="buttons"><?= csrf_field() ?><button class="btn" name="aktion" value="neustart">Jetzt neu starten</button><button class="btn danger" name="aktion" value="ausschalten">Jetzt ausschalten</button></form></details>
-        <?php elseif ($s['device_hash'] === '' && screen_online($s)): ?><p class="hint">Neustarten und Ausschalten sind möglich, wenn der Bildschirm mit dem aktuellen Raspberry-Pi-Skript eingerichtet ist.</p><?php endif ?>
+        <h2 id="geraet">Gerät neu starten oder ausschalten</h2>
+        <?php if (device_ready($s)): ?>
+            <div class="card list power"><?php foreach ([
+                'neustart' => ['Neu starten', 'Der Bildschirm ist dabei ein bis zwei Minuten nicht benutzbar.', 'btn primary'],
+                'ausschalten' => ['Ausschalten', 'Danach lässt sich das Gerät nur vor Ort wieder einschalten: kurz vom Strom trennen und wieder anschließen.', 'btn danger solid'],
+            ] as $action => [$label, $info, $class]): ?>
+                <details class="row-details"><summary><span class="grow"><strong><?= $label ?></strong></span></summary><p><?= $info ?></p>
+                    <form method="post" action="<?= h($url) ?>"><?= csrf_field() ?><button class="<?= $class ?>" name="aktion" value="<?= $action ?>">Jetzt <?= $action === 'neustart' ? 'neu starten' : 'ausschalten' ?></button></form></details>
+            <?php endforeach ?></div>
+        <?php else: ?><div class="card"><?php if (!screen_online($s)): ?><p>Das geht wieder, sobald der Fernseher verbunden ist.</p>
+            <?php elseif ($s['device_hash'] === ''): ?><p>Auf diesem Gerät ist die Steuerung noch nicht eingerichtet. Bei einem Raspberry Pi einmal das aktuelle Skript <strong>einrichten.sh</strong> auf die SD-Karte kopieren, diesen Befehl ausführen und neu starten:</p><p class="anywhere"><code>sudo bash /boot/firmware/einrichten.sh <?= h(wa_origin()) ?></code></p>
+            <?php else: ?><p>Die Steuerung auf dem Gerät meldet sich gerade nicht. Bitte eine Minute warten. Hilft das nicht, den Raspberry Pi kurz vom Strom trennen.</p><?php endif ?></div><?php endif ?>
     <?php });
 }
 
