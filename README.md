@@ -15,7 +15,7 @@ Webanwendung für Kfz-Werkstätten mit Windows-Desktopanwendung. Beide arbeiten 
 | Hersteller und Modelle | Suchfeld mit Auswahlliste (365 Hersteller, über 5000 Modelle), eigene Eingaben möglich, einheitliche Schreibweise |
 | Anleitungen | Editor für Schritte, Unterpunkte, Abschnitte und Warnhinweise bei Service-Reset und Tipps |
 | Statistik | Arbeiten, Termine und Kunden je Jahr mit Vorjahresvergleich, Zu- und Absagen je Person; eigene Zahlen, die beim Löschen erhalten bleiben |
-| Fernseher | Anzeige an der Hebebühne, z. B. mit Raspberry Pi: Arbeitsansicht, Checkliste, Anleitungen Schritt für Schritt, Fotos. Fernbedienung per Handy, Design je Bildschirm, Raspberry Pi neu starten und ausschalten |
+| Fernseher | Anzeige an der Hebebühne, z. B. mit Raspberry Pi: Arbeitsansicht, Checkliste, Anleitungen Schritt für Schritt, Fotos. Fernbedienung per Handy, Design je Bildschirm, Raspberry Pi neu starten und ausschalten, hält sich selbst aktuell |
 | Verwaltung | Mitarbeiterkonten, Backup, Protokoll (nur Administratoren). Rollen: Mitarbeiter, Manager, Administrator |
 | Rechtliche Dokumente | Datenschutzunterlagen, aus Ihren Firmenangaben gefüllt, als Word-Datei oder PDF, dazu jährliche Löschprüfung |
 
@@ -23,7 +23,7 @@ Webanwendung für Kfz-Werkstätten mit Windows-Desktopanwendung. Beide arbeiten 
 
 - `server/`: Webanwendung in PHP ab 8.1 mit SQLite, ohne weitere Pakete
 - `desktop/`: Windows-Anwendung (Electron)
-- `pi/einrichten.sh`: richtet einen Raspberry Pi als Fernseher-Anzeige ein, mit eigenem Startbild (Bilder in `server/public/assets/pi/`)
+- `server/app/einrichten.sh` (auch als `pi/einrichten.sh`): richtet einen Raspberry Pi als Fernseher-Anzeige ein, mit eigenem Startbild (Bilder in `server/public/assets/pi/`). Der Server liefert es an gekoppelte Geräte aus, sie spielen Änderungen selbst ein. Bei jeder Änderung `VERSION` erhöhen; die letzte Zeile muss `# Ende des Skripts` bleiben
 - `tools/kennzeichen-schrift.py`: erzeugt die FE-Schrift aus der amtlichen Abbildung (Anlage 4 FZV)
 - `tests/e2e.js`: automatischer Test aller Abläufe
 - `tests/mobile.js`: Test der Handy- und Tabletansicht
@@ -31,6 +31,7 @@ Webanwendung für Kfz-Werkstätten mit Windows-Desktopanwendung. Beide arbeiten 
 - `tests/calendar.js`: Test von Terminkalender und Erinnerungen
 - `tests/roles.js`: Test der Rollen und des Datenbank-Updates
 - `tests/tv.js`: Test von Fernseher, Fernbedienung und Checklisten
+- `tests/pi.js`: Test der Selbstaktualisierung des Raspberry Pi, auch bei Fehlern und Stromausfall
 - `tests/todos.js`: Test der Vormerkungen
 - `tests/steps.js`: Test des Editors für Anleitungen
 - `tests/cars.js`: Test der Hersteller- und Modellliste

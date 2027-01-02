@@ -168,6 +168,16 @@ const ok = (n) => console.log('ok  ' + n);
     const p3 = await tv2.context().newPage(); await tv2.close(); db("q('UPDATE screens SET last_seen = last_seen - 100');"); await m.goto(base + '?p=fernseher&id=2'); await m.waitForSelector('text=Das Gerät wurde ausgeschaltet'); await p3.goto(base + '?p=tv'); tv2 = p3; await tv2.waitForFunction(() => document.querySelector('.tv-clock'));
     await fetch(base + '?p=fernseher&id=2', { method: 'POST', body: new URLSearchParams({ aktion: 'neustart' }), redirect: 'manual' }); assert.equal(db("echo val('SELECT command FROM screens WHERE id = 2');"), 'ausschalten', 'Nur angemeldet');
     ok('Neu starten und ausschalten, nur einmal, nur mit Schlüssel, verfällt');
+
+    // Stand der Software: meldet das Gerät selbst, sichtbar in der Fernbedienung
+    const report = (sum2, state, version = '1.16.0') => fetch(base + `?p=tv&update=stand&version=${version}&summe=${sum2}&meldung=${state}`, { headers: { 'X-Wis-Geraet': secret } }).then((r) => r.text());
+    const soft = async () => { await m.goto(base + '?p=fernseher&id=2'); return m.locator('.software').innerText(); };
+    assert.match(await soft(), /aktualisiert sich noch nicht selbst/); await m.locator('.software').scrollIntoViewIfNeeded(); await shot(m, 'software-fehlt');
+    const want = (await report('a'.repeat(64), 'ok')).split(' ')[0]; assert.match(await soft(), /Version 1\.16\.0\. Die neue Fassung wird/);
+    await report(want, 'probe'); assert.match(await soft(), /wird geprüft/); await report(want, 'ok'); assert.match(await soft(), /Version 1\.16\.0, aktuell/); await m.locator('.software').scrollIntoViewIfNeeded(); await shot(m, 'software');
+    await report('a'.repeat(64), 'fehler'); assert.match(await soft(), /hat nicht geklappt/); await m.setViewportSize({ width: 1280, height: 900 }); await m.locator('.software').scrollIntoViewIfNeeded(); await shot(m, 'software-pc'); await m.setViewportSize(phone);
+    await m.goto(base + '?p=fernseher'); assert.match(await m.locator('.row:has-text("Annahme")').innerText(), /Aktualisierung fehlgeschlagen/); await shot(m, 'software-liste');
+    ok('Stand der Software auf dem Gerät');
     const old = (await tv.context().cookies())[0].value;
     await c.goto(base + '?p=fernseher'); await c.click('.row:has-text("Hebebühne 1")'); await c.click('text=Bildschirm löschen'); await shot(c, 'loeschen'); await c.click('text=Endgültig löschen'); await c.waitForSelector('text=wurde gelöscht'); await show('Fernseher koppeln');
     assert.notEqual((await tv.context().cookies())[0].value, old, 'Gesperrtes Gerät bekommt ein neues Geheimnis');

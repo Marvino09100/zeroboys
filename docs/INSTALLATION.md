@@ -35,6 +35,8 @@ Vorher in der *Verwaltung* ein Backup herunterladen. Dann die Ordner `app`, `bin
 
 **Von Version 1.5.0 oder älter:** Vorhandene Kennzeichen werden beim Update einheitlich geschrieben, z. B. „HGW M 201“. Ohne Trennung erfasste wie „HGWM201“ sind nicht eindeutig (HGW M oder HG WM) und bleiben unverändert. Das Formular fragt beim nächsten Bearbeiten nach.
 
+**Von Version 1.15.1 oder älter:** Erst den Server aktualisieren, vorher ein Backup machen. Dann auf jedem Raspberry Pi **ein letztes Mal** das neue `einrichten.sh` (1.16.0) ausführen und neu starten. Ab dann holen sich die Geräte neue Fassungen selbst. *Technische und organisatorische Maßnahmen* neu herunterladen.
+
 **Von Version 1.15.0:** Am Server ist nichts zu tun. Auf dem Raspberry Pi das neue `einrichten.sh` (1.15.1) ausführen und neu starten. Mit dem Skript 1.15.0 kann der Bildschirm nach dem Startbild schwarz bleiben.
 
 **Von Version 1.14.0 oder älter:** Erst den Server aktualisieren, vorher ein Backup machen. Dann auf dem Raspberry Pi das neue `einrichten.sh` einmal ausführen und neu starten. Die Kopplung bleibt erhalten.
@@ -112,9 +114,22 @@ Der Pi startet danach immer direkt in die Anzeige. Dabei erscheinen das Logo und
 
 Nach dem Koppeln den Pi mindestens eine Minute eingeschaltet lassen, damit er sich die Kopplung merkt.
 
-**Prüfen, ob alles eingerichtet ist:** `sudo bash /boot/firmware/einrichten.sh --pruefen` zeigt eine Liste und ändert nichts.
+**Prüfen, ob alles eingerichtet ist:** `sudo bash /var/lib/wis-tv-update/aktuell.sh --pruefen` zeigt eine Liste und ändert nichts.
 
 **Bild bleibt nach dem Startbild lange schwarz:** Der Browser braucht auf dem Raspberry Pi 3 etwas Zeit. Bis er bereit ist, kann der Bildschirm kurz schwarz sein. Dauert es länger als fünf Minuten: Tastatur anschließen, *Strg + Alt + F2*, anmelden und `sudo journalctl -u wis-tv -n 50` ausführen.
+
+### Automatische Aktualisierung
+
+Nach einem Update des Servers ist am Pi nichts mehr zu tun:
+
+- Er sieht jede Nacht um 2:30 Uhr und kurz nach jedem Einschalten nach, ob der Server ein neues `einrichten.sh` mitbringt. War er nachts aus, spielt er es frühestens zehn Minuten nach dem Einschalten ein und nur, wenn gerade das Ruhebild zu sehen ist. Danach startet er einmal neu.
+- Läuft die Anzeige danach nicht, kehrt er nach etwa 20 Minuten selbst zur vorherigen Fassung zurück. Am nächsten Tag versucht er es noch einmal, danach erst wieder mit einer neueren Fassung.
+- Den Stand sehen Sie unter *Fernseher → Bildschirm → Software auf dem Gerät*.
+- Nur gekoppelte Geräte bekommen die Updates. Lassen Sie den Pi beim Update möglichst am Strom. Fällt er trotzdem aus, macht das Gerät beim nächsten Einschalten weiter.
+- **Wichtig:** Was auf dem Server liegt, führt der Pi mit allen Rechten aus. Wer den Server übernimmt, hat damit auch Zugriff auf diese Geräte und das Netz, in dem sie hängen. Schützen Sie den Plesk-Zugang mit starkem Passwort und zweitem Faktor.
+- Erkannt wird nur, ob die Seite am Gerät läuft. Ob der Fernseher wirklich ein Bild zeigt, kann das System nicht sehen.
+
+Das zuletzt eingespielte Skript liegt auf dem Pi. Prüfen: `sudo bash /var/lib/wis-tv-update/aktuell.sh --pruefen`. Protokoll: `sudo journalctl -u wis-tv-update`.
 
 ### Bedienen
 

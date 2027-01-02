@@ -189,12 +189,19 @@ function device_notice(array $s): ?string
     return $s['command'] !== '' && $s['command_at'] > time() - 25 ? DEVICE_COMMANDS[$s['command']] ?? null : null;
 }
 
-/** Antwortet dem Dienst mit einem Wort. Jeder Befehl wird nur einmal und nur kurz nach dem Antippen ausgeliefert. */
-function device_poll(): void
+/** Bildschirm zum Schlüssel, den der Dienst mitschickt. */
+function device_screen(): ?array
 {
     header('Content-Type: text/plain; charset=utf-8');
     $key = $_SERVER['HTTP_X_WIS_GERAET'] ?? '';
-    $s = preg_match('/^[0-9a-f]{64}$/', $key) ? row('SELECT * FROM screens WHERE device_hash = ?', [hash('sha256', $key)]) : null;
+    $id = preg_match('/^[0-9a-f]{64}$/', $key) ? val('SELECT id FROM screens WHERE device_hash = ?', [hash('sha256', $key)]) : false;
+    return $id ? screen((int) $id) : null;
+}
+
+/** Antwortet dem Dienst mit einem Wort. Jeder Befehl wird nur einmal und nur kurz nach dem Antippen ausgeliefert. */
+function device_poll(): void
+{
+    $s = device_screen();
     if (!$s) {
         echo 'unbekannt';
         return;
@@ -204,6 +211,49 @@ function device_poll(): void
     }
     $open = $s['command'] !== '' && !$s['command_sent'] && $s['command_at'] > time() - 60;
     echo $open && q('UPDATE screens SET command_sent = 1 WHERE id = ? AND command_sent = 0', [$s['id']])->rowCount() === 1 ? $s['command'] : 'nichts';
+}
+
+/* ---------- Software auf dem Gerät aktuell halten ---------- */
+
+/*
+ * Der Pi fragt nachts und nach dem Einschalten, ob dieses Skript noch zu seinem passt. Wenn nicht, holt er es ab, spielt es
+ * ein und prüft danach selbst, ob die Anzeige läuft (wis-tv-update in einrichten.sh). Was hier liegt, läuft auf dem Pi mit allen Rechten: Der Server muss so gut geschützt sein wie das Gerät.
+ */
+const DEVICE_SCRIPT = __DIR__ . '/einrichten.sh';
+
+/** Beantwortet die Anfrage mit „Prüfsumme frei|belegt Sekunden“ oder liefert das Skript aus. Nur für gekoppelte Geräte. */
+function device_update(): void
+{
+    $s = device_screen();
+    if (!$s || !is_file(DEVICE_SCRIPT)) {
+        echo 'unbekannt';
+        return;
+    }
+    if (get('update') === 'skript') {
+        readfile(DEVICE_SCRIPT);
+        return;
+    }
+    if (preg_match('/^\d{1,3}(\.\d{1,3}){1,3}$/D', get('version')) && preg_match('/^[0-9a-f]{64}$/D', get('summe')) && in_array(get('meldung'), ['ok', 'probe', 'fehler'], true)) {
+        q('INSERT INTO screen_software (screen_id, version, hash, state, at) VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(screen_id) DO UPDATE SET version = excluded.version, hash = excluded.hash, state = excluded.state, at = excluded.at', [$s['id'], get('version'), get('summe'), get('meldung'), time()]);
+    }
+    echo hash_file('sha256', DEVICE_SCRIPT), $s['show_kind'] === '' ? ' frei ' : ' belegt ', max(0, time() - $s['last_seen']);
+}
+
+/** Stand für die Anzeige im Menü: [Text, gibt es ein Problem]. null, wenn sich das Gerät noch nie gemeldet hat. */
+function device_software(array $s): ?array
+{
+    $d = row('SELECT * FROM screen_software WHERE screen_id = ?', [$s['id']]);
+    if (!$d) {
+        return null;
+    }
+    $same = is_file(DEVICE_SCRIPT) && hash_equals(hash_file('sha256', DEVICE_SCRIPT), $d['hash']);
+    return match (true) {
+        $d['state'] === 'probe' => ["Version {$d['version']} wurde gerade eingespielt und wird geprüft.", false],
+        $same => ["Version {$d['version']}, aktuell.", false],
+        $d['state'] === 'fehler' => ["Die letzte Aktualisierung hat nicht geklappt. Das Gerät läuft mit der vorherigen Version {$d['version']} weiter.", true],
+        default => ["Version {$d['version']}. Die neue Fassung wird in der nächsten Nacht oder nach dem nächsten Einschalten eingespielt, sobald der Bildschirm frei ist.", false],
+    };
 }
 
 /* ---------- Design je Fernseher ---------- */
@@ -400,6 +450,10 @@ function page_tv(): void
         device_poll();
         return;
     }
+    if (get('update') !== '') {
+        device_update();
+        return;
+    }
     $token = $_COOKIE[tv_cookie()] ?? '';
     $token = is_string($token) && preg_match('/^[0-9a-f]{64}$/', $token) ? $token : '';
     $found = $token !== '' ? val('SELECT id FROM screens WHERE token_hash = ?', [hash('sha256', $token)]) : false;
@@ -568,7 +622,7 @@ function page_fernseher(): void
         <h1>Fernseher</h1>
         <?php if (!$list): ?><p class="empty">Noch kein Fernseher gekoppelt.</p><?php else: ?>
             <div class="card list"><?php foreach ($list as $s): ?>
-                <a class="row" href="<?= h(url('fernseher', ['id' => $s['id']])) ?>"><span class="grow"><strong><?= h($s['name']) ?></strong><br><small><?= h(screen_view($s)[1]) ?></small></span>
+                <a class="row" href="<?= h(url('fernseher', ['id' => $s['id']])) ?>"><span class="grow"><strong><?= h($s['name']) ?></strong><br><small><?= h(screen_view($s)[1]) ?><?= device_software($s)[1] ?? false ? ' · Aktualisierung fehlgeschlagen' : '' ?></small></span>
                     <span class="tag<?= screen_online($s) ? '' : ' late' ?>"><?= screen_online($s) ? 'Verbunden' : 'Nicht verbunden' ?></span></a>
             <?php endforeach ?></div>
         <?php endif ?>
@@ -720,6 +774,11 @@ function remote_control(array $s): void
         <?php else: ?><div class="card"><?php if (!screen_online($s)): ?><p>Das geht wieder, sobald der Fernseher verbunden ist.</p>
             <?php elseif ($s['device_hash'] === ''): ?><p>Auf diesem Gerät ist die Steuerung noch nicht eingerichtet. Bei einem Raspberry Pi einmal das aktuelle Skript <strong>einrichten.sh</strong> auf die SD-Karte kopieren, diesen Befehl ausführen und neu starten:</p><p class="anywhere"><code>sudo bash /boot/firmware/einrichten.sh <?= h(wa_origin()) ?></code></p>
             <?php else: ?><p>Die Steuerung auf dem Gerät meldet sich gerade nicht. Bitte eine Minute warten. Hilft das nicht, den Raspberry Pi kurz vom Strom trennen.</p><?php endif ?></div><?php endif ?>
+        <?php if ($s['device_hash'] !== ''): $soft = device_software($s); ?>
+            <h2>Software auf dem Gerät</h2>
+            <div class="card software"><?php if ($soft): ?><p<?= $soft[1] ? ' class="flash warn"' : '' ?>><?= h($soft[0]) ?></p><p class="hint">Das Gerät hält sich selbst aktuell und startet dafür kurz neu. Zuletzt nachgesehen: <?= date('d.m.Y H:i', (int) val('SELECT at FROM screen_software WHERE screen_id = ?', [$s['id']])) ?> Uhr</p>
+                <?php else: ?><p>Dieses Gerät aktualisiert sich noch nicht selbst. Dafür ein letztes Mal das aktuelle Skript <strong>einrichten.sh</strong> auf die SD-Karte kopieren, diesen Befehl ausführen und neu starten:</p><p class="anywhere"><code>sudo bash /boot/firmware/einrichten.sh <?= h(wa_origin()) ?></code></p><p class="hint">Gerade erledigt? Nach etwa fünf Minuten steht hier die Version.</p><?php endif ?></div>
+        <?php endif ?>
     <?php });
 }
 

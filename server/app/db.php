@@ -280,6 +280,11 @@ function migrate(PDO $p): void
         CREATE TRIGGER todos_lost BEFORE DELETE ON appointments WHEN OLD.status = 'Geplant' AND OLD.date >= date('now', 'localtime') BEGIN
             UPDATE todos SET done_at = NULL, version = version + 1 WHERE appointment_id = OLD.id; END;
         ",
+        // Stand der Software auf dem Raspberry Pi, vom Gerät selbst gemeldet
+        15 => "
+        CREATE TABLE screen_software (screen_id INTEGER PRIMARY KEY REFERENCES screens(id) ON DELETE CASCADE,
+            version TEXT NOT NULL, hash TEXT NOT NULL, state TEXT NOT NULL, at INTEGER NOT NULL);
+        ",
     ];
     if ((int) $p->query('PRAGMA user_version')->fetchColumn() >= max(array_keys($steps))) {
         return;
